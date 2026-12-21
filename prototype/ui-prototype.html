@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>缩略图生成器 · 界面原型</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#eceef2, #0f1012);
+    --window: light-dark(#f7f7f9, #17181b);
+    --panel: light-dark(#ffffff, #1d1e22);
+    --panel-2: light-dark(#f4f4f7, #23252b);
+    --line: light-dark(#e2e3e9, #2e3037);
+    --line-strong: light-dark(#d2d3db, #3a3c44);
+    --text: light-dark(#1b1c20, #eceef3);
+    --muted: light-dark(#767884, #9a9ca7);
+    --muted-2: light-dark(#a0a2ac, #71737d);
+    --accent: light-dark(#4f46e5, #8b8bf7);
+    --accent-soft: light-dark(#eeedfd, #2a2a44);
+    --accent-text: light-dark(#ffffff, #16162a);
+    --danger: light-dark(#d64545, #f38b8b);
+    --ok: light-dark(#1d8a5a, #5ed3a0);
+    --shadow: 0 18px 50px rgba(15, 17, 22, .18), 0 2px 8px rgba(15, 17, 22, .08);
+    --radius: 10px;
+    --font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background:
+      radial-gradient(900px 500px at 12% -10%, light-dark(#dfe3ff, #1b1c33), transparent 70%),
+      radial-gradient(700px 500px at 100% 110%, light-dark(#e6e9ef, #131418), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.dragging { user-select: none; cursor: col-resize; }
+
+  /* ---------- 应用窗口 ---------- */
+  .window {
+    width: min(1180px, 100%);
+    height: min(800px, calc(100vh - 56px));
+    min-height: 620px;
+    background: var(--window);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .titlebar {
+    height: 40px;
+    flex: 0 0 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px 0 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    user-select: none;
+  }
+  .app-icon {
+    width: 18px; height: 18px; border-radius: 5px;
+    background: conic-gradient(from 210deg, #7c74ff, #4f46e5, #22d3ee, #a78bfa, #7c74ff);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+  }
+  .titlebar h1 { font-size: 12.5px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .titlebar .tag {
+    font-size: 10.5px; color: var(--muted); border: 1px solid var(--line-strong);
+    border-radius: 999px; padding: 1px 7px; letter-spacing: .4px;
+  }
+  .win-controls { margin-left: auto; display: flex; }
+  .win-controls i {
+    width: 40px; height: 28px; display: grid; place-items: center;
+    font-style: normal; font-size: 11px; color: var(--muted); border-radius: 6px;
+  }
+  .win-controls i:hover { background: var(--panel-2); color: var(--text); }
+  .win-controls i.close:hover { background: #e5484d; color: #fff; }
+
+  .body { flex: 1; display: flex; min-height: 0; }
+
+  /* ---------- 侧栏 ---------- */
+  .sidebar {
+    width: 284px;
+    flex: 0 0 284px;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    padding: 16px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; }
+  .brand strong { font-size: 15px; letter-spacing: .2px; }
+  .brand span { font-size: 10.5px; color: var(--muted-2); letter-spacing: .6px; text-transform: uppercase; }
+
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field > label {
+    font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted-2); font-weight: 600;
+  }
+
+  button { font-family: inherit; font-size: 12.5px; cursor: pointer; color: var(--text); }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 38px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid var(--line-strong);
+    background: var(--panel-2);
+    transition: background .15s, border-color .15s, transform .06s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:active { transform: translateY(1px); }
+  .btn svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .btn.ghost { background: transparent; }
+  .btn.primary {
+    height: 44px; font-size: 14px; font-weight: 600;
+    border-radius: 10px;
+    background: var(--accent); color: var(--accent-text);
+    border-color: transparent;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  .btn.primary:disabled {
+    background: var(--panel-2); color: var(--muted-2);
+    border: 1px dashed var(--line-strong); box-shadow: none; cursor: not-allowed;
+  }
+  .btn.primary .spin {
+    width: 13px; height: 13px; border-radius: 50%; display: none;
+    border: 2px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
+    border-top-color: var(--accent-text);
+    animation: spin .7s linear infinite;
+  }
+  .btn.primary.busy .spin { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .seg {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    gap: 3px; padding: 3px; border-radius: 9px;
+    background: var(--panel-2); border: 1px solid var(--line);
+  }
+  .seg button {
+    height: 32px; border: 0; border-radius: 7px; background: transparent;
+    color: var(--muted); font-size: 12.5px;
+  }
+  .seg button.on {
+    background: var(--panel); color: var(--text); font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,.16);
+  }
+  .seg button:disabled { opacity: .42; cursor: not-allowed; }
+  .hint { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+  .hint.warn { color: var(--danger); }
+
+  #btn-source, #btn-grid { justify-content: flex-start; padding-left: 10px; }
+  .btn .chev { margin-left: auto; opacity: .55; transition: transform .15s; }
+  .btn.open .chev { transform: rotate(180deg); }
+  .btn .grow { flex: 1; text-align: left; }
+
+  .source-card {
+    position: relative;
+    border: 1px solid var(--line-strong); border-radius: var(--radius);
+    background: var(--panel-2); padding: 10px 11px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .source-card .row1 { display: flex; align-items: center; gap: 8px; padding-right: 20px; }
+  .source-card .kind {
+    width: 26px; height: 26px; border-radius: 7px; flex: 0 0 26px;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+  }
+  .source-card .kind svg { width: 14px; height: 14px; }
+  .source-card .name {
+    font-size: 12.5px; font-weight: 600; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .source-card .meta { font-size: 11px; color: var(--muted); }
+  .source-card .path {
+    font-size: 10.5px; color: var(--muted-2); font-family: ui-monospace, Consolas, monospace;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border-top: 1px dashed var(--line); padding-top: 6px;
+  }
+  .source-card .change { align-self: flex-start; font-size: 11.5px; color: var(--accent); background: none; border: 0; padding: 0; }
+  .source-card .card-x {
+    position: absolute; top: 5px; right: 5px;
+    width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
+    border: 0; border-radius: 6px; background: transparent; color: var(--muted-2); cursor: pointer;
+  }
+  .source-card .card-x:hover { background: var(--panel); color: var(--text); }
+  .source-card .card-x svg { width: 11px; height: 11px; }
+  .hidden { display: none !important; }
+
+  .out-row { display: flex; align-items: stretch; gap: 6px; }
+  .out-path {
+    flex: 1; min-width: 0; padding: 5px 7px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--panel-2);
+    font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center;
+  }
+  .out-path.unset { border-style: dashed; border-color: var(--line-strong); color: var(--muted-2); }
+  .out-row .chip-btn { height: auto; padding: 0 9px; flex: 0 0 auto; }
+
+  .status {
+    margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px;
+  }
+  .status b { color: var(--text); font-weight: 600; }
+
+  /* ---------- 弹出菜单 ---------- */
+  .menu {
+    position: fixed; z-index: 60; min-width: 232px; padding: 5px;
+    background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(10, 12, 18, .26);
+    display: flex; flex-direction: column; gap: 2px;
+    animation: menu-in .12s ease-out;
+  }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+  .menu button {
+    display: flex; align-items: center; gap: 9px; text-align: left;
+    padding: 8px 9px; border: 0; border-radius: 7px; background: transparent;
+  }
+  .menu button:hover { background: var(--accent-soft); }
+  .menu button svg { width: 16px; height: 16px; flex: 0 0 16px; color: var(--accent); }
+  .menu button .mtxt { display: flex; flex-direction: column; gap: 1px; }
+  .menu button .mtxt b { font-size: 12.5px; font-weight: 600; }
+  .menu button .mtxt small { font-size: 10.5px; color: var(--muted); }
+
+  /* 宫格选择器 */
+  .grid-menu { min-width: 0; padding: 9px; gap: 8px; }
+  .mini { display: grid; grid-template-columns: repeat(6, 22px); grid-auto-rows: 22px; gap: 3px; }
+  .mini button {
+    width: 22px; height: 22px; padding: 0; border-radius: 4px;
+    border: 1px solid var(--line); background: var(--panel-2);
+  }
+  .mini button.applied { border-color: var(--accent); }
+  .mini button.in { background: var(--accent); border-color: var(--accent); }
+  .mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--muted); }
+  .mini-foot b { color: var(--text); font-size: 11.5px; }
+
+  /* ---------- 主区 ---------- */
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .main-head {
+    flex: 0 0 auto; padding: 15px 22px 12px;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .main-head .titles { min-width: 0; }
+  .main-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+  .main-head p { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); }
+  .main-head .actions { margin-left: auto; display: flex; gap: 6px; }
+  .chip-btn {
+    height: 31px; padding: 0 11px; border-radius: 7px; font-size: 11.5px;
+    background: transparent; border: 1px solid var(--line-strong); color: var(--muted);
+  }
+  .chip-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  .stage { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 22px; }
+  .stage::-webkit-scrollbar, .sidebar::-webkit-scrollbar { width: 10px; }
+  .stage::-webkit-scrollbar-thumb, .sidebar::-webkit-scrollbar-thumb {
+    background: var(--line-strong); border-radius: 8px; border: 3px solid transparent; background-clip: content-box;
+  }
+
+  .empty {
+    height: 100%; min-height: 320px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; text-align: center;
+    border: 1px dashed var(--line-strong); border-radius: 14px; background: var(--panel-2);
+  }
+  .empty .art {
+    width: 86px; height: 86px; border-radius: 22px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .empty .art svg { width: 40px; height: 40px; }
+  .empty h3 { margin: 0; font-size: 15px; }
+  .empty p { margin: 0; font-size: 12px; color: var(--muted); max-width: 340px; line-height: 1.7; }
+  .empty .cta { display: flex; gap: 8px; margin-top: 4px; }
+
+  /* 布局画布 */
+  .layout-sec { margin-bottom: 18px; }
+  .sec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .sec-head h3 { margin: 0; font-size: 12px; font-weight: 650; }
+  .sec-head span { font-size: 10.5px; color: var(--muted); }
+  .canvas-wrap { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+  .canvas {
+    position: relative; width: min(560px, 100%);
+    aspect-ratio: 1 / 1; border-radius: 0; overflow: hidden;
+    border: 1px solid var(--line-strong); background: #0b0b0e;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.03);
+  }
+  .cell {
+    position: absolute; overflow: hidden;
+    box-shadow: inset 0 0 0 .5px rgba(0,0,0,.35);
+  }
+  .cell .ph { position: absolute; inset: 0; }
+  .cell .nm {
+    position: absolute; left: 4px; bottom: 3px; right: 4px;
+    font-size: 8.5px; color: rgba(255,255,255,.92);
+    text-shadow: 0 1px 2px rgba(0,0,0,.6);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cell .x {
+    position: absolute; top: 3px; right: 3px; width: 16px; height: 16px;
+    border-radius: 50%; border: 0; display: none; place-items: center;
+    background: rgba(12,12,14,.62); color: #fff; font-size: 10px; line-height: 1;
+    backdrop-filter: blur(4px);
+  }
+  .cell:hover .x { display: grid; }
+  .cell.empty {
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 6px, transparent 6px 12px),
+      #14151a;
+    display: grid; place-items: center; color: #4c4f5a; font-size: 18px;
+  }
+  .cell.over { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--accent-soft); }
+  .canvas .empty-hint {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+    font-size: 11.5px; color: #6f7280; text-align: center; padding: 20px;
+  }
+  .divider { position: absolute; z-index: 5; }
+  .divider.v { width: 11px; transform: translateX(-50%); cursor: col-resize; }
+  .divider.h { height: 11px; transform: translateY(-50%); cursor: row-resize; }
+  .divider::after {
+    content: ""; position: absolute; background: rgba(255,255,255,.14);
+    transition: background .12s;
+  }
+  .divider.v::after { left: 5px; top: 0; bottom: 0; width: 1px; }
+  .divider.h::after { top: 5px; left: 0; right: 0; height: 1px; }
+  .divider:hover::after { background: var(--accent); }
+
+  .layout-side { width: min(560px, 100%); flex: none; display: flex; flex-direction: column; gap: 10px; }
+  .layout-side .tip { font-size: 10.5px; color: var(--muted-2); line-height: 1.7; max-width: 560px; }
+  .layout-side .tip b { color: var(--text); font-weight: 600; }
+  .layout-side .reset { align-self: flex-start; }
+  .live-preview { display: flex; flex-direction: column; gap: 6px; }
+  .lp-frame {
+    position: relative; width: min(380px, 100%); aspect-ratio: 1 / 1;
+    border-radius: 0; overflow: hidden; background: #0b0b0e;
+    border: 1px solid var(--line-strong);
+  }
+  .lp-frame > div { position: absolute; }
+  .lp-frame .lp-hint {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: 11.5px; color: #565967; text-align: center; padding: 16px;
+  }
+  .lp-cap { display: flex; justify-content: space-between; gap: 10px; width: min(380px, 100%); font-size: 10px; color: var(--muted-2); }
+  .lp-cap b { color: var(--text); font-weight: 600; font-size: 10.5px; }
+
+  /* 视频选帧 */
+  .video-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  /* 预览与时间轴格子按视频比例显示，等高、不裁切画面 */
+  .video-preview {
+    position: relative; width: min(320px, 46%); max-height: 260px; flex: 0 0 auto;
+    border-radius: 0; overflow: hidden; border: 1px solid var(--line-strong);
+    background: #0b0b0e; cursor: grab;
+  }
+  .video-preview:active { cursor: grabbing; }
+  .video-preview .vp-ph { position: absolute; inset: 0; }
+  .video-preview .vp-time {
+    position: absolute; right: 7px; bottom: 6px; font-size: 10.5px; color: #fff;
+    background: rgba(10,10,12,.62); padding: 2px 6px; border-radius: 5px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .video-preview .vp-badge {
+    position: absolute; left: 7px; top: 6px; font-size: 9.5px; color: #fff;
+    background: rgba(10,10,12,.55); padding: 2px 6px; border-radius: 5px;
+  }
+  .video-side { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 8px; }
+  .timeline {
+    position: relative; height: 70px; border-radius: 0;
+    overflow-x: auto; overflow-y: hidden;
+    border: 1px solid var(--line-strong); background: #0b0b0e; cursor: pointer; touch-action: none;
+    scrollbar-width: thin;
+  }
+  /* 帧预览超出可视宽度时横向滚动 */
+  .timeline::-webkit-scrollbar { height: 5px; }
+  .timeline::-webkit-scrollbar-track { background: transparent; }
+  .timeline::-webkit-scrollbar-thumb { background: rgba(255,255,255,.22); }
+  .strip-inner { position: relative; height: 100%; min-width: 100%; }
+  .timeline .strip {
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 2px, transparent 2px 26px);
+  }
+  /* 时间轴缩略预览：按宽度铺满每一帧 */
+  .timeline .strip .strip-cell {
+    position: absolute; top: 0; bottom: 0;
+    border-radius: 0;
+    background-size: cover; background-position: center;
+    border-right: 1px solid rgba(0,0,0,.45);
+  }
+  .timeline .strip .strip-cell:last-child { border-right: 0; }
+  .timeline .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 2px; left: 10%; background: var(--accent); z-index: 3; }
+  .playhead::after {
+    content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    border: 5px solid transparent; border-top-color: var(--accent);
+  }
+  .timeline .marker {
+    position: absolute; top: 5px; bottom: 5px; width: 3px; border-radius: 2px;
+    background: var(--ok); transform: translateX(-50%);
+  }
+  .tl-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted-2); font-family: ui-monospace, Consolas, monospace; }
+  .video-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .video-actions .btn { height: 36px; font-size: 12.5px; }
+
+  /* 图库 */
+  .grid {
+    display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    align-content: start;
+  }
+  .tile {
+    position: relative; aspect-ratio: 1 / 1; border-radius: 0; overflow: hidden;
+    border: 1.5px solid transparent; cursor: grab;
+    transition: transform .12s, border-color .12s, opacity .15s;
+    background: #222;
+  }
+  .tile:active { cursor: grabbing; }
+  .tile .ph { position: absolute; inset: 0; }
+  .tile .ph::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.5));
+  }
+  .tile .name {
+    position: absolute; left: 6px; bottom: 5px; right: 6px;
+    font-size: 9.5px; color: rgba(255,255,255,.94);
+    text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0,0,0,.45);
+  }
+  .tile .used {
+    position: absolute; top: 5px; left: 5px; font-size: 8.5px; padding: 1px 5px;
+    border-radius: 999px; background: rgba(10,10,12,.55); color: #fff; display: none;
+    backdrop-filter: blur(4px);
+  }
+  .tile.in-layout .used { display: block; }
+  .tile.in-layout { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .tile:hover { transform: translateY(-1px); border-color: var(--line-strong); }
+  .grid.dim .tile { cursor: default; }
+  .grid.dim .tile .ph { filter: grayscale(.5) brightness(.72); }
+  .grid.dim .tile:hover { transform: none; border-color: transparent; }
+
+  .info-card {
+    border: 1px dashed var(--line-strong); border-radius: 12px;
+    background: var(--panel); padding: 16px 18px; margin-bottom: 14px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .info-card .ic {
+    width: 32px; height: 32px; border-radius: 9px; flex: 0 0 32px;
+    display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+  }
+  .info-card strong { font-size: 12.5px; }
+  .info-card p { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.65; }
+
+  /* 结果 */
+  .result {
+    margin-top: 18px; border: 1px solid var(--line-strong); border-radius: 12px;
+    background: var(--panel); overflow: hidden;
+  }
+  .result-head {
+    display: flex; align-items: center; gap: 8px; padding: 11px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .result-head strong { font-size: 12.5px; }
+  .result-head .meta { font-size: 11px; color: var(--muted); }
+  .result-head .save { margin-left: auto; }
+  .result-body { display: flex; gap: 18px; padding: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .preview-frame {
+    position: relative;
+    width: 300px; max-width: 100%; aspect-ratio: 1 / 1; border-radius: 0; overflow: hidden;
+    border: 1px solid var(--line-strong); background: #000; display: block; flex: 0 0 auto;
+  }
+  .preview-frame > div { position: absolute; background: #222; }
+  .result-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
+  .kv { display: grid; grid-template-columns: 74px 1fr; gap: 6px 10px; font-size: 11.5px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .kv dd.mono { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .result-info .btns { display: flex; gap: 8px; margin-top: 2px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
+    background: light-dark(#1c1d22, #f2f3f7); color: light-dark(#f5f6fa, #16171b);
+    font-size: 12px; padding: 9px 15px; border-radius: 9px; opacity: 0;
+    box-shadow: 0 10px 28px rgba(0,0,0,.28); transition: opacity .2s, transform .2s;
+    pointer-events: none; max-width: 78vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .proto-note {
+    position: fixed; right: 14px; bottom: 12px; font-size: 10.5px; color: var(--muted-2);
+    letter-spacing: .3px; user-select: none;
+  }
+
+  @media (max-width: 880px) {
+    body { padding: 0; }
+    .window { height: 100vh; border-radius: 0; border: 0; }
+    .sidebar { width: 240px; flex-basis: 240px; }
+    .canvas-wrap { flex-direction: column; }
+    .canvas { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="window">
+  <header class="titlebar">
+    <div class="app-icon"></div>
+    <h1>缩略图生成器</h1>
+    <span class="tag">原型 Prototype</span>
+    <div class="win-controls"><i>—</i><i>▢</i><i class="close">✕</i></div>
+  </header>
+
+  <div class="body">
+    <aside class="sidebar">
+      <div class="brand"><strong>缩略图生成器</strong><span>ThumbGen</span></div>
+
+      <div class="field">
+        <label>来源</label>
+        <button class="btn" id="btn-source" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h7A1.5 1.5 0 0 1 19 9.5v7A1.5 1.5 0 0 1 17.5 18h-13A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+          <span class="grow">选择来源</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 10 5 5 5-5"/></svg>
+        </button>
+        <div class="source-card hidden" id="source-card">
+          <button class="card-x" id="src-clear" title="去除选择" aria-label="去除选择">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <div class="row1">
+            <span class="kind" id="src-kind-icon"></span>
+            <span class="name" id="src-name"></span>
+          </div>
+          <span class="meta" id="src-meta"></span>
+          <span class="path" id="src-path"></span>
+          <button class="change" id="src-change" aria-haspopup="menu" aria-expanded="false">更换来源</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>宫格</label>
+        <button class="btn" id="btn-grid" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg>
+          <span class="grow" id="grid-label">3 × 3 · 9 格</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 10 5 5 5-5"/></svg>
+        </button>
+        <p class="hint">点击或拖选行 × 列（2×2 ~ 6×6），生成前可再调比例。</p>
+      </div>
+
+      <div class="field">
+        <label>模式</label>
+        <div class="seg" id="seg-mode">
+          <button data-mode="random">随机</button>
+          <button data-mode="manual" class="on">选择</button>
+        </div>
+        <p class="hint" id="mode-hint">从下方图库拖拽图片到格子，拖动分隔线调整行/列占比。</p>
+      </div>
+
+      <div class="field">
+        <label>输出位置</label>
+        <div class="seg" id="seg-output">
+          <button data-output="source" class="on">与来源同目录</button>
+          <button data-output="custom">自定义文件夹</button>
+        </div>
+        <div class="out-row">
+          <span class="out-path" id="out-path">尚未选择来源</span>
+          <button class="chip-btn hidden" id="out-pick">选择…</button>
+        </div>
+        <p class="hint" id="out-hint">生成后直接写入该文件夹，不再询问保存位置。</p>
+      </div>
+
+      <button class="btn primary" id="btn-generate" disabled>
+        <span class="spin"></span><span id="gen-label">生成缩略图</span>
+      </button>
+
+      <div class="status">
+        <span id="status-left">尚未选择来源</span>
+        <span><b id="status-right">—</b></span>
+      </div>
+    </aside>
+
+    <main>
+      <div class="main-head">
+        <div class="titles">
+          <h2 id="main-title">选择图片</h2>
+          <p id="main-sub">选择一个图片文件夹或视频文件作为来源</p>
+        </div>
+        <div class="actions hidden" id="main-actions">
+          <button class="chip-btn" id="act-random">随机填充</button>
+          <button class="chip-btn" id="act-clear">清空布局</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="empty" id="empty">
+          <div class="art">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="4.5" width="18" height="15" rx="2"/>
+              <path d="M3 9h18M9 9v10.5M15 9v10.5"/>
+              <circle cx="6" cy="6.8" r=".9" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <h3>开始制作缩略图</h3>
+          <p>支持图片文件夹（随机取图 / 手动布局）与单个视频文件（随机抽帧），自由拖选宫格、拖拽排序并调整格子比例。</p>
+          <div class="cta">
+            <button class="btn" id="empty-source">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h7A1.5 1.5 0 0 1 19 9.5v7A1.5 1.5 0 0 1 17.5 18h-13A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+              选择来源
+            </button>
+          </div>
+        </div>
+
+        <section class="layout-sec hidden" id="video-sec">
+          <div class="sec-head">
+            <h3>拖动视频选帧</h3>
+            <span id="video-sub">拖动播放头到需要的时间点，抓取到下一个空格</span>
+          </div>
+          <div class="video-row">
+            <div class="video-preview" id="video-preview" draggable="true" title="把当前帧拖到格子">
+              <div class="vp-ph" id="vp-ph"></div>
+              <span class="vp-badge">当前帧</span>
+              <span class="vp-time" id="vp-time">00:00.0</span>
+            </div>
+            <div class="video-side">
+              <div class="timeline" id="timeline">
+                <div class="strip-inner" id="tl-inner">
+                  <div class="strip" id="tl-strip"></div>
+                  <div class="fill" id="tl-fill"></div>
+                  <div class="markers" id="tl-markers"></div>
+                  <div class="playhead" id="playhead"></div>
+                </div>
+              </div>
+              <div class="tl-labels"><span>00:00</span><span id="tl-end">03:21</span></div>
+              <div class="video-actions">
+                <button class="btn" id="act-grab">抓取当前帧</button>
+                <button class="chip-btn" id="act-fill-random">随机填满剩余格</button>
+              </div>
+              <p class="hint">拖动时间轴上的播放头选帧，点「抓取当前帧」放入下一个空格；也可以把左侧当前帧直接拖进某个格子。格子里的帧按时间点标注，可拖动交换或 ✕ 移除。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="layout-sec hidden" id="layout-sec">
+          <div class="sec-head">
+            <h3 id="layout-title">布局画布</h3>
+            <span id="layout-sub">每条分隔线只属于相邻两格，拖动改变这两格的宽/高</span>
+          </div>
+          <div class="canvas-wrap">
+            <div class="canvas" id="canvas"></div>
+            <div class="layout-side">
+              <div class="live-preview">
+                <div class="lp-frame" id="live-preview"></div>
+                <div class="lp-cap"><b>生成预览</b><span>1080 × 1080 · JPEG</span></div>
+              </div>
+              <button class="chip-btn reset" id="act-reset">重置为等分</button>
+              <p class="tip">每条<b>分隔线只属于相邻的两个格子</b>，拖动只改变这两个格子的宽/高，其他格子不受影响。把图库图片拖进格子，格间拖动可交换顺序，空格会用已放入的图片循环填充。</p>
+            </div>
+          </div>
+        </section>
+
+        <div id="info-card" class="info-card hidden">
+          <span class="ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h14v14H5z"/><path d="M9 9.5v5l4-2.5-4-2.5Z" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <div>
+            <strong id="info-title">视频仅支持随机抽帧</strong>
+            <p id="info-body">生成时在视频时长内随机抽取 N 个时间点，用 ffmpeg 抽帧后按顺序拼成宫格。</p>
+          </div>
+        </div>
+
+        <div class="grid hidden" id="grid"></div>
+
+        <section class="result hidden" id="result">
+          <div class="result-head">
+            <span class="dot"></span>
+            <strong>生成完成</strong>
+            <span class="meta" id="result-meta">3×3 · 9 格 · 1080×1080</span>
+            <button class="chip-btn save" id="btn-reveal">打开文件夹</button>
+          </div>
+          <div class="result-body">
+            <div class="preview-frame" id="preview-frame"></div>
+            <div class="result-info">
+              <dl class="kv">
+                <dt>布局</dt><dd id="k-layout">3 × 3（9 格）</dd>
+                <dt>图片数</dt><dd id="k-count">9 张</dd>
+                <dt>尺寸</dt><dd id="k-size">1080 × 1080 px · JPEG</dd>
+                <dt>来源</dt><dd id="k-source">—</dd>
+                <dt>保存位置</dt><dd class="mono" id="k-saved">未保存</dd>
+              </dl>
+              <div class="btns">
+                <button class="btn" id="btn-again">再生成一张</button>
+                <button class="btn ghost" id="btn-reveal2">打开所在文件夹</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="menu hidden" id="source-menu" role="menu">
+  <button data-pick="folder" role="menuitem">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h7A1.5 1.5 0 0 1 19 9.5v7A1.5 1.5 0 0 1 17.5 18h-13A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+    <span class="mtxt"><b>图片文件夹</b><small>随机取图，或拖拽手动布局</small></span>
+  </button>
+  <button data-pick="video" role="menuitem">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M15.5 10.5 20 8v8l-4.5-2.5"/></svg>
+    <span class="mtxt"><b>视频文件</b><small>随机抽帧，仅随机模式</small></span>
+  </button>
+</div>
+
+<div class="menu grid-menu hidden" id="grid-menu" role="menu">
+  <div class="mini" id="mini-grid"></div>
+  <div class="mini-foot"><b id="mini-label">3 × 3 · 9 格</b><span>拖选行列 · 2×2 ~ 6×6</span></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="proto-note">原型演示 · 图片为占位图，可拖拽/拖分隔线</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const el = {
+    btnSource: $('#btn-source'), sourceMenu: $('#source-menu'),
+    btnGrid: $('#btn-grid'), gridMenu: $('#grid-menu'), miniGrid: $('#mini-grid'),
+    miniLabel: $('#mini-label'), gridLabel: $('#grid-label'),
+    srcCard: $('#source-card'), srcIcon: $('#src-kind-icon'), srcName: $('#src-name'),
+    srcMeta: $('#src-meta'), srcPath: $('#src-path'), srcChange: $('#src-change'), srcClear: $('#src-clear'),
+    segMode: $('#seg-mode'), modeHint: $('#mode-hint'),
+    segOutput: $('#seg-output'), outPath: $('#out-path'), outPick: $('#out-pick'), outHint: $('#out-hint'),
+    gen: $('#btn-generate'), genLabel: $('#gen-label'),
+    statusLeft: $('#status-left'), statusRight: $('#status-right'),
+    mainTitle: $('#main-title'), mainSub: $('#main-sub'), mainActions: $('#main-actions'),
+    stage: $('#stage'), empty: $('#empty'), infoCard: $('#info-card'),
+    infoTitle: $('#info-title'), infoBody: $('#info-body'),
+    layoutSec: $('#layout-sec'), canvas: $('#canvas'), livePreview: $('#live-preview'),
+    layoutTitle: $('#layout-title'), layoutSub: $('#layout-sub'),
+    videoSec: $('#video-sec'), videoPreview: $('#video-preview'), vpPh: $('#vp-ph'), vpTime: $('#vp-time'),
+    timeline: $('#timeline'), tlInner: $('#tl-inner'), tlStrip: $('#tl-strip'), tlFill: $('#tl-fill'), tlMarkers: $('#tl-markers'), playhead: $('#playhead'), tlEnd: $('#tl-end'),
+    grid: $('#grid'), result: $('#result'), resultMeta: $('#result-meta'),
+    previewFrame: $('#preview-frame'),
+    kLayout: $('#k-layout'), kCount: $('#k-count'), kSize: $('#k-size'),
+    kSource: $('#k-source'), kSaved: $('#k-saved'),
+    toast: $('#toast'),
+  };
+
+  const gradients = [
+    'linear-gradient(140deg,#ffb37a,#ff6f91 55%,#7b3fa0)',
+    'linear-gradient(140deg,#8fd3ff,#3f7fe0 55%,#1f2a63)',
+    'linear-gradient(140deg,#c8f2a4,#4fa06a 55%,#15463a)',
+    'linear-gradient(140deg,#ffe9a8,#f0a34a 55%,#8a4a1f)',
+    'linear-gradient(140deg,#d6c7ff,#7a6cf0 55%,#2c2560)',
+    'linear-gradient(140deg,#a8f0e4,#2ea3a3 55%,#0f4149)',
+    'linear-gradient(140deg,#ffd0d8,#e0617c 55%,#5d1f3a)',
+    'linear-gradient(140deg,#e6e6ea,#9aa0ad 55%,#40454f)',
+  ];
+
+  const state = {
+    source: null,                       // { kind:'folder'|'video', name, path, count, duration }
+    mode: 'manual',
+    grid: { rows: 3, cols: 3 },
+    rects: Array.from({ length: 9 }, (_, i) => ({ x: (i % 3) / 3, y: Math.floor(i / 3) / 3, w: 1 / 3, h: 1 / 3 })),
+    layout: Array.from({ length: 9 }, () => null),
+    items: [],
+    busy: false,
+    result: null,                       // { picked, savedPath, rows, cols, rects }
+    playhead: 0,                        // 视频选帧的当前时间（秒）
+    output: { mode: 'source', dir: '' },
+  };
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmtTime = (s) => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
+  const dirOf = (p) => p.slice(0, Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')));
+  const baseOf = (name) => name.replace(/\.[^.]+$/, '');
+  const cells = () => state.grid.rows * state.grid.cols;
+  const filled = () => state.layout.filter(Boolean).length;
+  const outputDir = () => {
+    if (!state.source) return '';
+    return state.output.mode === 'custom' ? state.output.dir : dirOf(state.source.path);
+  };
+  const canGenerate = () => !!state.source && !!outputDir() && !state.busy;
+  const stamp = () => {
+    const d = new Date();
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  };
+  const itemById = (id) => state.items.find(i => i.id === id) || null;
+  const clock = (t) => {
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60);
+    const d = Math.floor((t * 10) % 10);
+    return `${pad(m)}:${pad(s)}.${d}`;
+  };
+  // 按时间点生成（或复用）一帧，作为可放入格子的条目；按帧号精确区分
+  function frameItem(t) {
+    const key = Math.round(Math.max(0, t) * 30);
+    const id = `vf-${key}`;
+    const found = itemById(id);
+    if (found) return found;
+    const item = { id, name: clock(key / 30), grad: gradients[key % gradients.length], angle: (key * 37) % 180 };
+    state.items.push(item);
+    return item;
+  }
+
+  function toast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.toast.classList.remove('show'), 2600);
+  }
+
+  function makeItems(kind, count) {
+    const names = ['IMG_1042', 'IMG_1043', 'DSC_2201', 'DSC_2202', 'DSC_2210', 'IMG_1051',
+      'IMG_1052', 'DSC_2233', 'DSC_2234', 'IMG_1060', 'IMG_1061', 'DSC_2250',
+      'DSC_2251', 'IMG_1074', 'IMG_1075', 'DSC_2270', 'DSC_2271', 'IMG_1088',
+      'IMG_1089', 'DSC_2290', 'DSC_2291', 'IMG_1102', 'IMG_1103', 'DSC_2310'];
+    return Array.from({ length: count }, (_, i) => ({
+      id: `${kind}-${i}`,
+      name: `${names[i % names.length]}.jpg`,
+      grad: gradients[(i * 3 + (i % 5)) % gradients.length],
+      angle: (i * 37) % 180,
+    }));
+  }
+
+  const paint = (node, item, i) => {
+    node.style.background = item.grad;
+    node.style.filter = `hue-rotate(${item.angle}deg) saturate(${0.9 + (i % 4) * 0.08})`;
+  };
+
+  function setSourceKindIcon(kind) {
+    el.srcIcon.innerHTML = kind === 'video'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M15.5 10.5 20 8v8l-4.5-2.5"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h7A1.5 1.5 0 0 1 19 9.5v7A1.5 1.5 0 0 1 17.5 18h-13A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>';
+  }
+
+  /* ---------- 来源 ---------- */
+  function openFolder() {
+    state.source = { kind: 'folder', name: '夏日旅拍', path: 'D:\\素材\\夏日旅拍', count: 24, duration: 0 };
+    state.items = makeItems('folder', 24);
+    state.mode = 'manual';
+    state.layout = resetLayout();
+    state.result = null;
+    el.segMode.querySelector('[data-mode="manual"]').disabled = false;
+    el.segMode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === 'manual'));
+    render();
+    toast('已选择文件夹：夏日旅拍（24 张图片）');
+  }
+
+  function openVideo() {
+    state.source = { kind: 'video', name: '海边 Vlog 终版.mp4', path: 'D:\\素材\\视频\\海边 Vlog 终版.mp4', count: 0, duration: 201, width: 1920, height: 1080 };
+    el.videoPreview.style.aspectRatio = '1920 / 1080';
+    state.items = makeItems('video', 20);
+    state.mode = 'manual';
+    state.layout = resetLayout();
+    state.result = null;
+    state.playhead = Math.round(state.source.duration * 0.1 * 10) / 10;
+    el.segMode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === 'manual'));
+    render();
+    // 打开视频后把播放头滚到可视区中间
+    const tl = el.timeline;
+    tl.scrollLeft = Math.max(0, (state.playhead / state.source.duration) * tl.scrollWidth - tl.clientWidth / 2);
+    renderVideo();
+    toast('已选择视频：海边 Vlog 终版.mp4（00:03:21）· 拖动播放头选帧');
+  }
+
+  /* ---------- 宫格 ---------- */
+  function resetLayout() {
+    return Array.from({ length: cells() }, () => null);
+  }
+
+  function equalRects(rows, cols) {
+    return Array.from({ length: rows * cols }, (_, i) => ({
+      x: (i % cols) / cols,
+      y: Math.floor(i / cols) / rows,
+      w: 1 / cols,
+      h: 1 / rows,
+    }));
+  }
+
+  function applyGrid(rows, cols, opts) {
+    const o = opts || {};
+    if (rows < 2 || cols < 2 || rows > 6 || cols > 6) return;
+    if (!o.force && rows === state.grid.rows && cols === state.grid.cols) return;
+    const old = state.layout;
+    state.grid = { rows, cols };
+    state.rects = equalRects(rows, cols);
+    state.layout = Array.from({ length: rows * cols }, (_, i) => old[i] || null);
+    state.result = null;
+    render();
+    if (!o.silent) toast(`已切换为 ${rows} × ${cols} · ${rows * cols} 格`);
+  }
+
+  function buildMiniGrid() {
+    for (let r = 1; r <= 6; r++) {
+      for (let c = 1; c <= 6; c++) {
+        const b = document.createElement('button');
+        b.dataset.r = r; b.dataset.c = c;
+        b.setAttribute('aria-label', `${r} 行 ${c} 列`);
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          pick = { r, c, active: true };
+          paintMini();
+          applyGrid(r, c, { silent: true });
+        });
+        b.addEventListener('pointerenter', () => {
+          if (!pick.active) return;
+          pick.r = r; pick.c = c;
+          paintMini();
+          applyGrid(r, c, { silent: true });
+        });
+        el.miniGrid.appendChild(b);
+      }
+    }
+  }
+
+  let pick = { r: 3, c: 3, active: false };
+
+  function paintMini() {
+    const shown = pick.active ? pick : { r: state.grid.rows, c: state.grid.cols };
+    el.miniGrid.querySelectorAll('button').forEach(b => {
+      const r = +b.dataset.r, c = +b.dataset.c;
+      const inSel = r <= shown.r && c <= shown.c;
+      b.classList.toggle('in', pick.active && inSel);
+      b.classList.toggle('applied', !pick.active && inSel);
+    });
+    const label = `${shown.r} × ${shown.c} · ${shown.r * shown.c} 格`;
+    el.miniLabel.textContent = label;
+    el.gridLabel.textContent = pick.active ? label : `${state.grid.rows} × ${state.grid.cols} · ${cells()} 格`;
+  }
+
+  function commitPick() {
+    if (!pick.active) return;
+    const r = pick.r, c = pick.c;
+    pick.active = false;
+    closeMenus();
+    applyGrid(r, c, { silent: true });
+    toast(`当前宫格：${state.grid.rows} × ${state.grid.cols} · ${cells()} 格`);
+  }
+
+  /* ---------- 布局画布 ---------- */
+  function renderLayout() {
+    el.canvas.innerHTML = '';
+    const n = cells();
+
+    for (let i = 0; i < n; i++) {
+      const r = state.rects[i];
+      const id = state.layout[i];
+      const item = itemById(id);
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (item ? '' : ' empty');
+      cell.dataset.idx = i;
+      cell.title = item ? `${item.name} · 右键删除` : '空位 · 拖入图片';
+      cell.style.left = `${r.x * 100}%`;
+      cell.style.top = `${r.y * 100}%`;
+      cell.style.width = `${r.w * 100}%`;
+      cell.style.height = `${r.h * 100}%`;
+
+      if (item) {
+        const ph = document.createElement('div');
+        ph.className = 'ph';
+        paint(ph, item, i);
+        const nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = item.name;
+        const x = document.createElement('button');
+        x.className = 'x';
+        x.textContent = '✕';
+        x.title = '移出该格';
+        x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.layout[i] = null;
+          state.result = null;
+          render();
+        });
+        cell.append(ph, nm, x);
+        cell.draggable = true;
+        cell.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', 'cell:' + i);
+          e.dataTransfer.effectAllowed = 'move';
+        });
+      } else {
+        cell.textContent = '＋';
+      }
+
+      cell.addEventListener('dragover', (e) => { e.preventDefault(); cell.classList.add('over'); });
+      // 右键直接删除该格的图片
+      cell.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!state.layout[i]) return;
+        state.layout[i] = null;
+        state.result = null;
+        render();
+      });
+      cell.addEventListener('dragleave', () => cell.classList.remove('over'));
+      cell.addEventListener('drop', (e) => {
+        e.preventDefault();
+        cell.classList.remove('over');
+        const data = e.dataTransfer.getData('text/plain') || '';
+        if (data.startsWith('item:')) {
+          const itemId = data.slice(5);
+          const prev = state.layout.indexOf(itemId);
+          if (prev >= 0) state.layout[prev] = null;
+          state.layout[i] = itemId;
+        } else if (data.startsWith('cell:')) {
+          const src = Number(data.slice(5));
+          const tmp = state.layout[i];
+          state.layout[i] = state.layout[src];
+          state.layout[src] = tmp;
+        } else if (data.startsWith('frame:')) {
+          state.layout[i] = frameItem(Number(data.slice(6))).id;
+        }
+        state.result = null;
+        render();
+      });
+
+      el.canvas.appendChild(cell);
+    }
+
+    // 每条分隔线只属于相邻的两个格子
+    const eps = 0.004;
+    const minOverlap = 0.03;
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 1; b < n; b++) {
+        const A = state.rects[a];
+        const B = state.rects[b];
+
+        if (Math.abs(A.x + A.w - B.x) < eps) {
+          const top = Math.max(A.y, B.y);
+          const bottom = Math.min(A.y + A.h, B.y + B.h);
+          if (bottom - top > minOverlap) addDivider('v', a, b, A.x + A.w, top, bottom - top);
+        } else if (Math.abs(B.x + B.w - A.x) < eps) {
+          const top = Math.max(A.y, B.y);
+          const bottom = Math.min(A.y + A.h, B.y + B.h);
+          if (bottom - top > minOverlap) addDivider('v', b, a, B.x + B.w, top, bottom - top);
+        }
+
+        if (Math.abs(A.y + A.h - B.y) < eps) {
+          const left = Math.max(A.x, B.x);
+          const right = Math.min(A.x + A.w, B.x + B.w);
+          if (right - left > minOverlap) addDivider('h', a, b, A.y + A.h, left, right - left);
+        } else if (Math.abs(B.y + B.h - A.y) < eps) {
+          const left = Math.max(A.x, B.x);
+          const right = Math.min(A.x + A.w, B.x + B.w);
+          if (right - left > minOverlap) addDivider('h', b, a, B.y + B.h, left, right - left);
+        }
+      }
+    }
+
+    function addDivider(axis, ai, bi, pos, start, len) {
+      const d = document.createElement('div');
+      d.className = 'divider ' + axis;
+      if (axis === 'v') {
+        d.style.left = `${pos * 100}%`;
+        d.style.top = `${start * 100}%`;
+        d.style.height = `${len * 100}%`;
+      } else {
+        d.style.top = `${pos * 100}%`;
+        d.style.left = `${start * 100}%`;
+        d.style.width = `${len * 100}%`;
+      }
+      d.title = axis === 'v' ? '只调整这两格的宽度' : '只调整这两格的高度';
+      d.addEventListener('pointerdown', (e) => startDivider(e, axis, ai, bi));
+      el.canvas.appendChild(d);
+    }
+
+    if (!filled()) {
+      const hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = state.source && state.source.kind === 'video'
+        ? '拖动播放头后点「抓取当前帧」'
+        : '从下方图库拖动图片到这里';
+      el.canvas.appendChild(hint);
+    }
+
+    renderLivePreview();
+  }
+
+  // 生成预览：与最终输出一致（空格按原位置循环补齐）
+  function liveSlots() {
+    const placed = state.layout.map(itemById);
+    const used = placed.filter(Boolean);
+    if (!used.length) return placed;
+    let k = 0;
+    return placed.map(item => item || used[(k++) % used.length]);
+  }
+
+  function renderLivePreview() {
+    const slots = liveSlots();
+    el.livePreview.innerHTML = '';
+    state.rects.forEach((r, i) => {
+      const d = document.createElement('div');
+      d.style.left = `${r.x * 100}%`;
+      d.style.top = `${r.y * 100}%`;
+      d.style.width = `${r.w * 100}%`;
+      d.style.height = `${r.h * 100}%`;
+      const item = slots[i];
+      if (item) paint(d, item, i);
+      else d.style.background = '#14151a';
+      el.livePreview.appendChild(d);
+    });
+    if (!slots.some(Boolean)) {
+      const h = document.createElement('div');
+      h.className = 'lp-hint';
+      h.textContent = '拖入图片后实时预览';
+      el.livePreview.appendChild(h);
+    }
+  }
+
+  /* ---------- 视频选帧 ---------- */
+  function renderVideo() {
+    const s = state.source;
+    if (!s || s.kind !== 'video') return;
+    const dur = s.duration || 1;
+    const p = Math.min(1, Math.max(0, state.playhead / dur));
+    el.vpTime.textContent = clock(state.playhead);
+    el.tlEnd.textContent = clock(dur).slice(0, 5);
+
+    const k = Math.round(state.playhead * 30);
+    el.vpPh.style.background = gradients[k % gradients.length];
+    el.vpPh.style.filter = `hue-rotate(${(k * 37) % 180}deg) saturate(1.05)`;
+
+    // 每秒一格：格子数 = 时长（秒），超出可视宽度横向滚动（原型用渐变占位），只渲染可视范围
+    el.tlStrip.innerHTML = '';
+    const total = Math.max(1, Math.ceil(dur));
+    const tlW = el.timeline.clientWidth || 1;
+    const tlH = el.timeline.clientHeight || 70;
+    const cellW = Math.max(24, Math.round(tlH * (s.width / s.height)));
+    const contentW = cellW * total;
+    el.tlInner.style.width = `${contentW}px`;
+    el.playhead.style.left = `${p * contentW}px`;
+    el.tlFill.style.width = `${p * contentW}px`;
+    const sl = el.timeline.scrollLeft;
+    const from = Math.max(0, Math.floor(sl / cellW) - 12);
+    const to = Math.min(total - 1, Math.ceil((sl + tlW) / cellW) + 12);
+    for (let i = from; i <= to; i++) {
+      const t = Math.min(dur, i + 0.5);
+      const kk = Math.round(t * 30);
+      const seg = document.createElement('div');
+      seg.className = 'strip-cell';
+      seg.style.left = `${i * cellW}px`;
+      seg.style.width = `${cellW}px`;
+      seg.style.background = gradients[kk % gradients.length];
+      seg.style.filter = `hue-rotate(${(kk * 37) % 180}deg) saturate(${0.9 + (i % 3) * 0.06})`;
+      el.tlStrip.appendChild(seg);
+    }
+
+    el.tlMarkers.innerHTML = '';
+    state.layout.forEach(id => {
+      if (!id || !id.startsWith('vf-')) return;
+      const t = Number(id.slice(3)) / 30;
+      const m = document.createElement('div');
+      m.className = 'marker';
+      m.style.left = `${Math.min(1, t / dur) * contentW}px`;
+      m.title = clock(t);
+      el.tlMarkers.appendChild(m);
+    });
+  }
+
+  function scrubTo(e) {
+    if (!state.source || state.source.kind !== 'video') return;
+    // 用内容区的位置换算，自动计入横向滚动；播放头吸附到帧边界
+    const r = el.tlInner.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const fps = 30;
+    state.playhead = Math.round(p * state.source.duration * fps) / fps;
+    renderVideo();
+  }
+
+  el.timeline.addEventListener('pointerdown', (e) => {
+    if (!state.source || state.source.kind !== 'video') return;
+    e.preventDefault();
+    scrubTo(e);
+    const move = (ev) => {
+      // 拖到边缘时自动横向滚动
+      const r = el.timeline.getBoundingClientRect();
+      if (ev.clientX > r.right - 16) el.timeline.scrollLeft += 24;
+      else if (ev.clientX < r.left + 16) el.timeline.scrollLeft -= 24;
+      scrubTo(ev);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+
+  // 时间轴滚动时只重绘可视范围内的帧
+  el.timeline.addEventListener('scroll', () => renderVideo());
+
+  el.videoPreview.addEventListener('dragstart', (e) => {
+    if (!state.source || state.source.kind !== 'video') { e.preventDefault(); return; }
+    e.dataTransfer.setData('text/plain', 'frame:' + state.playhead);
+    e.dataTransfer.effectAllowed = 'copy';
+  });
+
+  $('#act-grab').addEventListener('click', () => {
+    if (!state.source || state.source.kind !== 'video') return;
+    const idx = state.layout.indexOf(null);
+    if (idx < 0) { toast('所有格子已填满，可先清空布局'); return; }
+    const item = frameItem(state.playhead);
+    state.layout[idx] = item.id;
+    state.result = null;
+    render();
+    toast(`已抓取 ${item.name} 到第 ${idx + 1} 格`);
+  });
+
+  $('#act-fill-random').addEventListener('click', () => {
+    const s = state.source;
+    if (!s || s.kind !== 'video') return;
+    for (let i = 0; i < cells(); i++) {
+      if (!state.layout[i]) {
+        const t = Math.round(Math.random() * s.duration * 10) / 10;
+        state.layout[i] = frameItem(t).id;
+      }
+    }
+    state.result = null;
+    render();
+    toast('已随机填满剩余格');
+  });
+
+  function startDivider(ev, axis, ai, bi) {
+    ev.preventDefault();
+    closeMenus();
+    document.body.classList.add('dragging');
+    const rect = el.canvas.getBoundingClientRect();
+    const MIN = 0.06;
+
+    const move = (e) => {
+      const A = state.rects[ai];
+      const B = state.rects[bi];
+      if (axis === 'v') {
+        const p = (e.clientX - rect.left) / rect.width;
+        const x = Math.max(A.x + MIN, Math.min(B.x + B.w - MIN, p));
+        const d = x - (A.x + A.w);
+        A.w += d;
+        B.x += d;
+        B.w -= d;
+      } else {
+        const p = (e.clientY - rect.top) / rect.height;
+        const y = Math.max(A.y + MIN, Math.min(B.y + B.h - MIN, p));
+        const d = y - (A.y + A.h);
+        A.h += d;
+        B.y += d;
+        B.h -= d;
+      }
+      renderLayout();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.classList.remove('dragging');
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  /* ---------- 图库 ---------- */
+  function renderLibrary() {
+    el.grid.innerHTML = '';
+    const dim = !state.source || state.mode === 'random' || state.source.kind === 'video';
+    el.grid.classList.toggle('dim', dim);
+
+    state.items.forEach((item, i) => {
+      const t = document.createElement('div');
+      t.className = 'tile';
+      if (state.layout.includes(item.id)) t.classList.add('in-layout');
+
+      const ph = document.createElement('div');
+      ph.className = 'ph';
+      paint(ph, item, i);
+
+      const nm = document.createElement('span');
+      nm.className = 'name';
+      nm.textContent = item.name;
+
+      const used = document.createElement('span');
+      used.className = 'used';
+      used.textContent = '已放入';
+
+      t.append(ph, nm, used);
+      if (!dim) {
+        t.draggable = true;
+        t.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', 'item:' + item.id);
+          e.dataTransfer.effectAllowed = 'copy';
+        });
+        t.addEventListener('click', () => placeFirstEmpty(item.id));
+      }
+      el.grid.appendChild(t);
+    });
+  }
+
+  function placeFirstEmpty(id) {
+    const idx = state.layout.indexOf(null);
+    if (idx < 0) {
+      toast('所有格子已填满，可先清空布局');
+      return;
+    }
+    const prev = state.layout.indexOf(id);
+    if (prev >= 0) state.layout[prev] = null;
+    state.layout[idx] = id;
+    state.result = null;
+    render();
+    toast(`已放入第 ${idx + 1} 格`);
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderSource() {
+    const s = state.source;
+    if (!s) { el.srcCard.classList.add('hidden'); return; }
+    el.srcCard.classList.remove('hidden');
+    setSourceKindIcon(s.kind);
+    el.srcName.textContent = s.name;
+    el.srcMeta.textContent = s.kind === 'video' ? `视频 · 时长 ${fmtTime(s.duration)}` : `图片文件夹 · ${s.count} 张图片`;
+    el.srcPath.textContent = s.path;
+  }
+
+  function renderOutput() {
+    const dir = outputDir();
+    const custom = state.output.mode === 'custom';
+    el.segOutput.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.output === state.output.mode));
+    el.outPick.classList.toggle('hidden', !custom);
+    el.outPath.classList.toggle('unset', !dir);
+    el.outPath.textContent = dir || (state.source ? '未选择输出文件夹' : '尚未选择来源');
+    if (!state.source) {
+      el.outHint.textContent = '默认输出到来源所在目录，也可另选一个文件夹。';
+    } else if (!dir) {
+      el.outHint.textContent = '请先选择输出文件夹，生成前不会写入任何文件。';
+    } else {
+      el.outHint.textContent = `直接写入：${baseOf(state.source.name)}-${state.grid.rows}x${state.grid.cols}-时间戳.jpg`;
+    }
+  }
+
+  function renderSidebar() {
+    const s = state.source;
+    el.gen.disabled = !canGenerate();
+    el.genLabel.textContent = state.busy ? '生成中…' : '生成缩略图';
+    el.gen.classList.toggle('busy', state.busy);
+    el.gridLabel.textContent = `${state.grid.rows} × ${state.grid.cols} · ${cells()} 格`;
+
+    if (!s) {
+      el.statusLeft.textContent = '尚未选择来源';
+      el.statusRight.textContent = '—';
+    } else if (!outputDir()) {
+      el.statusLeft.textContent = '输出位置未设置';
+      el.statusRight.textContent = '请选择文件夹';
+    } else if (state.mode === 'manual') {
+      el.statusLeft.textContent = `已放入 ${filled()}/${cells()} 格`;
+      el.statusRight.textContent = s.kind === 'video'
+        ? `已抓取 ${filled()} 帧`
+        : (filled() < cells() ? '空格循环填充' : `${state.grid.rows}×${state.grid.cols}`);
+    } else {
+      el.statusLeft.textContent = s.kind === 'video' ? '随机抽帧模式' : '随机取图模式';
+      el.statusRight.textContent = `${cells()} 格`;
+    }
+  }
+
+  function renderModeHint() {
+    const s = state.source;
+    if (s && s.kind === 'video') {
+      el.modeHint.textContent = state.mode === 'manual'
+        ? '拖动播放头选帧，抓取到格子后再生成。'
+        : '视频随机抽帧：每次生成在时长内随机取帧，结果不同。';
+      return;
+    }
+    el.modeHint.textContent = state.mode === 'manual'
+      ? '从图库拖拽图片到格子，拖动分隔线调整格子尺寸。'
+      : `每次生成都会从${s && s.kind === 'folder' ? ` ${s.count} 张图片` : '来源'}中随机抽取 ${cells()} 张并按 ${state.grid.rows}×${state.grid.cols} 排列。`;
+  }
+
+  function renderMain() {
+    const s = state.source;
+    el.empty.classList.toggle('hidden', !!s);
+    const manual = !!s && state.mode === 'manual';
+    el.mainActions.classList.toggle('hidden', !manual);
+    el.layoutSec.classList.toggle('hidden', !manual);
+    el.videoSec.classList.toggle('hidden', !(s && s.kind === 'video' && state.mode === 'manual'));
+
+    if (!s) {
+      el.grid.classList.add('hidden');
+      el.infoCard.classList.add('hidden');
+      el.mainTitle.textContent = '选择图片';
+      el.mainSub.textContent = '选择一个图片文件夹或视频文件作为来源';
+      return;
+    }
+
+    if (s.kind === 'video') {
+      const manualVideo = state.mode === 'manual';
+      el.grid.classList.add('hidden');
+      el.infoCard.classList.toggle('hidden', manualVideo);
+      el.mainTitle.textContent = manualVideo ? '视频选帧布局' : '视频抽帧预览';
+      el.mainSub.textContent = manualVideo
+        ? `${s.name} · 拖动播放头选帧，共 ${cells()} 格`
+        : `${s.name} · 时长 ${fmtTime(s.duration)}`;
+      el.infoTitle.textContent = '视频随机抽帧';
+      el.infoBody.innerHTML = `生成时在 <b>00:00:04 ~ 00:03:17</b> 区间内随机抽取 <b>${cells()}</b> 个时间点，用 ffmpeg 抽帧后按 ${state.grid.rows}×${state.grid.cols} 拼图；每次生成结果不同。`;
+      el.layoutTitle.textContent = '帧布局';
+      el.layoutSub.textContent = `${state.grid.rows}×${state.grid.cols} · 拖动分隔线只改相邻两格，拖动格子可交换帧`;
+      return;
+    }
+
+    el.infoCard.classList.toggle('hidden', state.mode !== 'random');
+    el.infoTitle.textContent = '随机取图';
+    el.infoBody.innerHTML = `每次生成都会从该文件夹的 <b>${s.count}</b> 张图片中随机抽取 <b>${cells()}</b> 张（不足时循环填充），并随机排列位置。`;
+    el.grid.classList.remove('hidden');
+    el.mainTitle.textContent = state.mode === 'manual' ? '布局与图片' : '文件夹预览';
+    el.mainSub.textContent = state.mode === 'manual'
+      ? `${state.grid.rows}×${state.grid.cols} · 共 ${cells()} 格，图库 ${s.count} 张，拖拽安排顺序`
+      : `共 ${s.count} 张，随机模式无需手动选择`;
+    el.layoutTitle.textContent = '布局画布';
+    el.layoutSub.textContent = `${state.grid.rows}×${state.grid.cols} · 拖动分隔线只改相邻两格，从图库拖入图片`;
+  }
+
+  function pickForOutput() {
+    const n = cells();
+    if (!state.source) return [];
+    if (state.source.kind === 'video' && state.mode === 'manual') {
+      const placed = state.layout.map(itemById);
+      const used = placed.filter(Boolean);
+      if (!used.length) {
+        return Array.from({ length: n }, () => {
+          const t = Math.round(Math.random() * state.source.duration * 10) / 10;
+          return frameItem(t);
+        });
+      }
+      let k = 0;
+      return placed.map(item => item || used[(k++) % used.length]);
+    }
+    if (state.source.kind === 'folder' && state.mode === 'manual') {
+      const placed = state.layout.map(itemById);
+      const used = placed.filter(Boolean);
+      if (!used.length) {
+        const pool = [...state.items].sort(() => Math.random() - 0.5);
+        return Array.from({ length: n }, (_, i) => pool[i % pool.length]);
+      }
+      let k = 0;
+      return placed.map(item => item || used[(k++) % used.length]);
+    }
+    const pool = [...state.items].sort(() => Math.random() - 0.5);
+    return Array.from({ length: n }, (_, i) => pool[i % pool.length]);
+  }
+
+  function renderResult() {
+    const r = state.result;
+    if (!r) { el.result.classList.add('hidden'); return; }
+    el.result.classList.remove('hidden');
+
+    el.resultMeta.textContent = `${r.rows}×${r.cols} · ${r.rows * r.cols} 格 · 1080×1080`;
+    el.kLayout.textContent = `${r.rows} × ${r.cols}（${r.rows * r.cols} 格）`;
+    el.kCount.textContent = `${r.picked.length} 张`;
+    el.kSource.textContent = state.source ? state.source.name : '—';
+    el.kSaved.textContent = r.savedPath || '未写入';
+    el.kSaved.style.color = r.savedPath ? '' : 'var(--muted-2)';
+
+    el.previewFrame.innerHTML = '';
+    r.rects.forEach((rect, i) => {
+      const c = document.createElement('div');
+      c.style.left = `${rect.x * 100}%`;
+      c.style.top = `${rect.y * 100}%`;
+      c.style.width = `${rect.w * 100}%`;
+      c.style.height = `${rect.h * 100}%`;
+      const item = r.picked[i];
+      if (item) paint(c, item, i);
+      el.previewFrame.appendChild(c);
+    });
+  }
+
+  function render() {
+    renderSource();
+    renderOutput();
+    renderSidebar();
+    renderModeHint();
+    renderMain();
+    renderLayout();
+    renderVideo();
+    renderLibrary();
+    renderResult();
+  }
+
+  /* ---------- 菜单 ---------- */
+  function placeMenu(menu, anchor) {
+    menu.classList.remove('hidden');
+    const r = anchor.getBoundingClientRect();
+    const mw = menu.offsetWidth, mh = menu.offsetHeight;
+    let left = Math.min(r.left, window.innerWidth - mw - 10);
+    let top = r.bottom + 6;
+    if (top + mh > window.innerHeight - 10) top = r.top - mh - 6;
+    menu.style.left = `${Math.max(10, left)}px`;
+    menu.style.top = `${Math.max(10, top)}px`;
+    anchor.classList.add('open');
+    anchor.setAttribute('aria-expanded', 'true');
+  }
+  function closeMenus() {
+    [el.sourceMenu, el.gridMenu].forEach(m => m.classList.add('hidden'));
+    document.querySelectorAll('.btn.open, .change.open').forEach(b => {
+      b.classList.remove('open');
+      if (b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false');
+    });
+    if (pick.active) { pick.active = false; paintMini(); }
+    menuAnchor = null;
+  }
+  let menuAnchor = null;
+  function toggleMenu(menu, anchor) {
+    if (menuAnchor === anchor && !menu.classList.contains('hidden')) closeMenus();
+    else { closeMenus(); menuAnchor = anchor; placeMenu(menu, anchor); }
+  }
+
+  /* ---------- 事件 ---------- */
+  el.btnSource.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(el.sourceMenu, el.btnSource); });
+  $('#empty-source').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(el.sourceMenu, e.currentTarget); });
+  el.srcChange.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(el.sourceMenu, e.currentTarget); });
+  el.srcClear.addEventListener('click', () => {
+    // 去除当前来源：清空来源、布局与结果，回到未选择状态
+    state.source = null;
+    state.items = [];
+    state.result = null;
+    state.playhead = 0;
+    state.layout = resetLayout();
+    el.timeline.scrollLeft = 0;
+    render();
+    toast('已去除当前来源');
+  });
+  el.sourceMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-pick]');
+    if (!b) return;
+    closeMenus();
+    if (b.dataset.pick === 'folder') openFolder(); else openVideo();
+  });
+
+  el.btnGrid.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMenu(el.gridMenu, el.btnGrid);
+    if (!el.gridMenu.classList.contains('hidden')) paintMini();
+  });
+  window.addEventListener('pointerup', () => { if (pick.active) commitPick(); });
+  el.gridMenu.addEventListener('click', (e) => e.stopPropagation());
+
+  el.segMode.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    state.mode = b.dataset.mode;
+    el.segMode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    state.result = null;
+    render();
+  });
+
+  el.segOutput.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    state.output.mode = b.dataset.output;
+    if (state.output.mode === 'custom' && !state.output.dir) toast('请选择一个输出文件夹');
+    render();
+  });
+
+  el.outPick.addEventListener('click', () => {
+    state.output.dir = state.source && state.source.kind === 'video' ? 'E:\\导出\\视频缩略图' : 'D:\\Exports\\ThumbGen';
+    render();
+    toast('已选择输出文件夹：' + state.output.dir);
+  });
+
+  $('#act-clear').addEventListener('click', () => {
+    state.layout = resetLayout();
+    state.result = null;
+    render();
+    toast('已清空布局');
+  });
+
+  $('#act-reset').addEventListener('click', () => {
+    state.rects = equalRects(state.grid.rows, state.grid.cols);
+    state.result = null;
+    render();
+    toast('已重置为等分格子');
+  });
+
+  $('#act-random').addEventListener('click', () => {
+    const pool = [...state.items].sort(() => Math.random() - 0.5);
+    state.layout = Array.from({ length: cells() }, (_, i) => pool[i % pool.length].id);
+    state.result = null;
+    render();
+    toast(`已随机填充 ${cells()} 格`);
+  });
+
+  el.gen.addEventListener('click', () => {
+    if (!canGenerate()) {
+      if (state.source && !outputDir()) toast('请先选择输出文件夹');
+      return;
+    }
+    state.busy = true;
+    renderSidebar();
+    const picked = pickForOutput();
+    const g = state.grid;
+    const snapshot = { rows: g.rows, cols: g.cols, rects: state.rects.map(r => ({ ...r })) };
+    const savedPath = `${outputDir()}\\${baseOf(state.source.name)}-${g.rows}x${g.cols}-${stamp()}.jpg`;
+    setTimeout(() => {
+      state.busy = false;
+      state.result = { picked, savedPath, ...snapshot };
+      render();
+      el.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      toast(`已生成并写入 ${savedPath}`);
+    }, 900);
+  });
+
+  $('#btn-again').addEventListener('click', () => el.gen.click());
+
+  const reveal = () => {
+    if (!state.result) return;
+    toast('已在资源管理器中打开：' + dirOf(state.result.savedPath));
+  };
+  $('#btn-reveal').addEventListener('click', reveal);
+  $('#btn-reveal2').addEventListener('click', reveal);
+
+  document.addEventListener('click', () => closeMenus());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+
+  buildMiniGrid();
+  paintMini();
+  render();
+})();
+</script>
+</body>
+</html>
