@@ -1,0 +1,114 @@
+name: Release
+
+# 打 v* 标签时构建三平台安装包并上传到 GitHub Release；也可以手动触发只做构建产物。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建 ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux 的 .deb / .rpm / .tar.gz 由 mygo 纯 Go 生成，可在任意平台构建
+          - os: ubuntu-latest
+            target: linux
+            platform: linux/amd64,linux/arm64
+          # macOS 的 .dmg 只能在 macOS 上打包
+          - os: macos-latest
+            target: macos
+            platform: darwin/universal
+          # Windows 的 NSIS 安装包由 mygo 在 Windows 上自动下载 NSIS 生成
+          - os: windows-latest
+            target: windows
+            platform: windows/amd64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 读取版本号
+        id: ver
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            v=$(grep -o 'version: *"[^"]*"' mygo.config.ts | head -n1 | sed 's/.*"\(.*\)"/\1/')
+            echo "version=$v" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 构建
+        shell: bash
+        run: bunx mygo build -platform "${{ matrix.platform }}" -version "${{ steps.ver.outputs.version }}" -o build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: build/**
+          if-no-files-found: error
+
+  release:
+    name: 上传到 Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: 附加 macOS .app 压缩包
+        run: |
+          cd artifacts
+          version="${GITHUB_REF_NAME#v}"
+          shopt -s nullglob
+          for app in darwin-*/*.app; do
+            arch=$(basename "$(dirname "$app")")
+            zip -qry "thumbgen-${version}-${arch}-app.zip" "$app"
+          done
+
+      - name: 取 CHANGELOG 中当前版本的说明
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## v${version}" '
+            index($0, head) == 1 { found = 1; next }
+            found && index($0, "## v") == 1 { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "本次发布见提交记录。" > release-notes.md
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          generate_release_notes: false
+          files: |
+            artifacts/**/*.tar.gz
+            artifacts/**/*.deb
+            artifacts/**/*.rpm
+            artifacts/**/*.dmg
+            artifacts/**/*.exe
+            artifacts/**/*.zip

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 发布脚本：同步版本号 → 生成 CHANGELOG → 构建 → 提交并打 tag → 推送/发布 Release。
+// 发布脚本：同步版本号 → 生成 CHANGELOG → 提交并打 tag → 推送。
+// 构建三平台安装包与创建 Release 由 .github/workflows/release.yml 在 tag 上完成。
 // 用法：bun run release [patch|minor|major]（默认 patch）
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -130,32 +130,16 @@ writeFileSync(configPath, nextConfig);
 // ---------- 3. CHANGELOG ----------
 const lastTag = tryRun("git", ["describe", "--tags", "--abbrev=0"]);
 const notes = buildNotes(next, lastTag);
-const oldChangelog = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : null;
 writeChangelog(next, notes);
 console.log(`→ 已更新 CHANGELOG.md（${lastTag || "首个版本"} 之后的提交）`);
 
-// ---------- 4. 构建 ----------
-try {
-  run("bun", ["run", "generate"], { stdio: "inherit" });
-  run("bun", ["run", "build"], { stdio: "inherit" });
-} catch {
-  writeFileSync(pkgPath, pkgText);
-  writeFileSync(configPath, configText);
-  if (oldChangelog === null) writeFileSync(changelogPath, "");
-  else writeFileSync(changelogPath, oldChangelog);
-  fail("构建失败，已回滚版本号与 CHANGELOG。");
-}
-
-// ---------- 5. 提交并打 tag ----------
+// ---------- 4. 提交并打 tag ----------
 run("git", ["add", "-A"], { stdio: "inherit" });
 run("git", ["commit", "-m", `chore(release): v${next}`], { stdio: "inherit" });
 run("git", ["tag", `v${next}`], { stdio: "inherit" });
 console.log(`✓ 已提交并打 tag v${next}`);
 
-// ---------- 6. 推送与 Release ----------
-const notesPath = join(tmpdir(), `thumbgen-release-v${next}.md`);
-writeFileSync(notesPath, notes);
-
+// ---------- 5. 推送（构建与发布由 GitHub Actions 完成）----------
 if (!tryRun("git", ["remote"])) {
   console.log("\n没有配置 git remote，跳过推送。添加后执行：git push --follow-tags");
 } else {
@@ -166,14 +150,6 @@ if (!tryRun("git", ["remote"])) {
     console.warn("⚠ 推送失败，请稍后手动执行：git push --follow-tags");
   }
 }
-
-if (tryRun("gh", ["auth", "status"])) {
-  try {
-    run("gh", ["release", "create", `v${next}`, "--notes-file", notesPath], { stdio: "inherit" });
-    console.log(`✓ 已创建 GitHub Release v${next}`);
-  } catch {
-    console.warn(`⚠ 创建 Release 失败，可手动执行：gh release create v${next} --notes-file "${notesPath}"`);
-  }
-} else {
-  console.log(`\n未检测到已登录的 gh，可手动创建 Release：\n  gh release create v${next} --notes-file "${notesPath}"`);
-}
+console.log(
+  `\nGitHub Actions 会在 tag 推上去后构建三平台安装包，并以 CHANGELOG 的 v${next} 段落作为发布说明创建 Release。`,
+);
