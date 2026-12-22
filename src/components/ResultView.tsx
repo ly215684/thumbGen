@@ -21,7 +21,7 @@ export default function ResultView({ result, onAgain, onReveal }: Props) {
         </button>
       </div>
       <div className="result-body">
-        <div className="preview-frame">
+        <div className="preview-frame" style={{ aspectRatio: `${result.width} / ${result.height}` }}>
           <img src={result.url} alt="生成结果" />
         </div>
         <div className="result-info">

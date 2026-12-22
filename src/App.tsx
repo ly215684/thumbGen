@@ -149,7 +149,8 @@ export default function App() {
     };
     img.src = `${frameBase}${Math.round(source.duration * 100)}.jpg`;
   }, [video, source, frameBase]);
-  const outputDir = outputMode === "custom" ? customDir : source ? dirOf(source.path) : "";
+  // 图片文件夹：默认存入该文件夹内；视频：默认存到视频所在目录
+  const outputDir = outputMode === "custom" ? customDir : source ? (source.kind === "folder" ? source.path : dirOf(source.path)) : "";
   const canGenerate = !!source && !!outputDir && !busy;
   const filled = slots.filter(Boolean).length;
   const itemsById = useMemo(() => {
@@ -587,7 +588,7 @@ export default function App() {
           <label>输出位置</label>
           <div className="seg">
             <button className={outputMode === "source" ? "on" : ""} onClick={() => setOutputMode("source")}>
-              与来源同目录
+              {video ? "与来源同目录" : "存入来源文件夹"}
             </button>
             <button
               className={outputMode === "custom" ? "on" : ""}
@@ -611,7 +612,7 @@ export default function App() {
           </div>
           <p className={source && !outputDir ? "hint warn" : "hint"}>
             {!source
-              ? "默认输出到来源所在目录，也可另选一个文件夹。"
+              ? "图片文件夹默认存入该文件夹内，视频默认存到所在目录，也可另选一个文件夹。"
               : !outputDir
                 ? "请先选择输出文件夹，生成前不会写入任何文件。"
                 : `直接写入：${stem(source.name)}-${rows}x${cols}-时间戳.jpg`}

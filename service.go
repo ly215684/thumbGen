@@ -501,13 +501,18 @@ func (s *ThumbGen) RevealResult(resultID string) error {
 // 路由：/s/<sessionID>/<index>.jpg 源图缩略图，/f/<sessionID>/<ms>.jpg 视频帧，/r/<resultID>.jpg 结果原图。
 func (s *ThumbGen) serveThumb(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(parts) != 3 || !strings.HasSuffix(parts[2], ".jpg") {
+	// /r/<resultID>.jpg 是两段，/s|/f/<id>/<name>.jpg 是三段
+	if len(parts) < 2 || len(parts) > 3 || !strings.HasSuffix(parts[len(parts)-1], ".jpg") {
 		http.NotFound(w, r)
 		return
 	}
-	name := strings.TrimSuffix(parts[2], ".jpg")
+	name := strings.TrimSuffix(parts[len(parts)-1], ".jpg")
 	switch parts[0] {
 	case "s":
+		if len(parts) != 3 {
+			http.NotFound(w, r)
+			return
+		}
 		idx, err := strconv.Atoi(name)
 		if err != nil {
 			http.NotFound(w, r)
@@ -525,6 +530,10 @@ func (s *ThumbGen) serveThumb(w http.ResponseWriter, r *http.Request) {
 		}
 		serveJPEG(w, r, p)
 	case "f":
+		if len(parts) != 3 {
+			http.NotFound(w, r)
+			return
+		}
 		ms, err := strconv.ParseInt(name, 10, 64)
 		if err != nil {
 			http.NotFound(w, r)
