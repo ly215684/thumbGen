@@ -1,6 +1,9 @@
 name: Release
 
-# 打 v* 标签时构建三平台安装包并上传到 GitHub Release；也可以手动触发只做构建产物。
+# 打 v* 标签时构建两套产物并上传到 GitHub Release：
+#   with-ffmpeg：把静态 ffmpeg/ffprobe 打进安装包，开箱即用
+#   no-ffmpeg：不附带 ffmpeg，运行时要求系统 PATH 里已有
+# macos 只有 Intel 的静态 ffmpeg 比较可信，因此不产出 with-ffmpeg 版本。
 on:
   push:
     tags:
@@ -12,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: 构建 ${{ matrix.target }}
+    name: 构建 ${{ matrix.target }}（${{ matrix.variant }}）
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,14 +25,30 @@ jobs:
           - os: ubuntu-latest
             target: linux
             platform: linux/amd64,linux/arm64
+            variant: no-ffmpeg
+            bundle: false
+          - os: ubuntu-latest
+            target: linux
+            platform: linux/amd64,linux/arm64
+            variant: with-ffmpeg
+            bundle: true
           # macOS 的 .dmg 只能在 macOS 上打包
           - os: macos-latest
             target: macos
             platform: darwin/universal
+            variant: no-ffmpeg
+            bundle: false
           # Windows 的 NSIS 安装包由 mygo 在 Windows 上自动下载 NSIS 生成
           - os: windows-latest
             target: windows
             platform: windows/amd64
+            variant: no-ffmpeg
+            bundle: false
+          - os: windows-latest
+            target: windows
+            platform: windows/amd64
+            variant: with-ffmpeg
+            bundle: true
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +63,12 @@ jobs:
 
       - name: 安装依赖
         run: bun install --frozen-lockfile
+
+      # with-ffmpeg 版本：把静态 ffmpeg/ffprobe 放进 resources，构建时会随包安装
+      - name: 准备随包 ffmpeg
+        if: matrix.bundle
+        shell: bash
+        run: bash scripts/prepare-ffmpeg.sh "${{ matrix.target }}"
 
       - name: 读取版本号
         id: ver
@@ -62,7 +87,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.target }}
+          name: ${{ matrix.target }}-${{ matrix.variant }}
           path: build/**
           if-no-files-found: error
 
@@ -77,17 +102,43 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-          merge-multiple: true
 
-      - name: 附加 macOS .app 压缩包
+      # 两套产物名字一样，统一在文件名里插入 -with-ffmpeg / -no-ffmpeg 区分
+      - name: 产物文件名加上变体后缀
+        shell: bash
         run: |
           cd artifacts
-          version="${GITHUB_REF_NAME#v}"
-          shopt -s nullglob
-          for app in darwin-*/*.app; do
-            arch=$(basename "$(dirname "$app")")
-            zip -qry "thumbgen-${version}-${arch}-app.zip" "$app"
+          for f in $(find . -type f \( -name '*-setup-*.exe' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \)); do
+            case "$f" in
+              *-with-ffmpeg/*) variant=with-ffmpeg ;;
+              *-no-ffmpeg/*) variant=no-ffmpeg ;;
+              *) continue ;;
+            esac
+            dir="$(dirname "$f")"
+            base="$(basename "$f")"
+            case "$base" in
+              *.tar.gz) stem="${base%.tar.gz}"; ext=".tar.gz" ;;
+              *) stem="${base%.*}"; ext=".${base##*.}" ;;
+            esac
+            mv "$f" "$dir/${stem}-${variant}${ext}"
           done
+          find . -type f | sort
+
+      - name: 附加 macOS .app 压缩包
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd artifacts
+          while IFS= read -r app; do
+            arch="$(basename "$(dirname "$app")")"
+            case "$app" in
+              *with-ffmpeg*) variant=with-ffmpeg ;;
+              *) variant=no-ffmpeg ;;
+            esac
+            out="$PWD/thumbgen-${version}-${arch}-${variant}-app.zip"
+            (cd "$(dirname "$app")" && zip -qry "$out" "$(basename "$app")")
+          done < <(find . -type d -name '*.app')
+          find . -maxdepth 1 -name '*.zip' | sort
 
       - name: 取 CHANGELOG 中当前版本的说明
         run: |
@@ -106,9 +157,10 @@ jobs:
           body_path: release-notes.md
           generate_release_notes: false
           files: |
+            artifacts/**/*-setup-*.exe
             artifacts/**/*.tar.gz
             artifacts/**/*.deb
             artifacts/**/*.rpm
             artifacts/**/*.dmg
-            artifacts/**/*.exe
+            artifacts/*.zip
             artifacts/**/*.zip

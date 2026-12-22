@@ -92,11 +92,11 @@ func naturalLess(a, b string) bool {
 	return len(as)-i < len(bs)-j
 }
 
-// checkMediaTools 确认 ffmpeg 与 ffprobe 可用。
+// checkMediaTools 确认 ffmpeg 与 ffprobe 可用（随包自带，或系统 PATH 里）。
 func checkMediaTools() error {
 	for _, name := range []string{"ffmpeg", "ffprobe"} {
-		if _, err := exec.LookPath(name); err != nil {
-			return fmt.Errorf("未找到 %s，请安装并加入 PATH", name)
+		if toolPath(name) == "" {
+			return fmt.Errorf("未找到 %s：请安装并加入 PATH，或改用附带 ffmpeg 的安装包", name)
 		}
 	}
 	return nil
@@ -106,15 +106,15 @@ var durationRe = regexp.MustCompile(`Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)`)
 
 // probeDuration 读取视频时长（秒）；ffprobe 失败时回退解析 ffmpeg -i 的输出。
 func probeDuration(ctx context.Context, video string) (float64, error) {
-	out, err := exec.CommandContext(ctx, "ffprobe",
+	out, err := hideWindow(exec.CommandContext(ctx, mediaTool("ffprobe"),
 		"-v", "error", "-show_entries", "format=duration",
-		"-of", "default=nw=1:nk=1", video).Output()
+		"-of", "default=nw=1:nk=1", video)).Output()
 	if err == nil {
 		if d, e := strconv.ParseFloat(strings.TrimSpace(string(out)), 64); e == nil && d > 0 {
 			return d, nil
 		}
 	}
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-i", video)
+	cmd := hideWindow(exec.CommandContext(ctx, mediaTool("ffmpeg"), "-i", video))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	_ = cmd.Run()
@@ -138,8 +138,8 @@ func isHEIC(path string) bool {
 
 // heicToJPEG 用 ffmpeg 把 HEIC/HEIF 转成临时 JPEG（ffmpeg 会自动按 EXIF 方向旋转）。
 func heicToJPEG(path string) (string, error) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		return "", fmt.Errorf("读取 HEIC 图片需要 ffmpeg，请安装并加入 PATH")
+	if toolPath("ffmpeg") == "" {
+		return "", fmt.Errorf("读取 HEIC 图片需要 ffmpeg，请安装并加入 PATH 或改用附带 ffmpeg 的安装包")
 	}
 	f, err := os.CreateTemp("", "thumbgen-heic-*.jpg")
 	if err != nil {
@@ -147,7 +147,7 @@ func heicToJPEG(path string) (string, error) {
 	}
 	tmp := f.Name()
 	f.Close()
-	cmd := exec.Command("ffmpeg", "-y", "-loglevel", "error", "-i", path, "-frames:v", "1", tmp)
+	cmd := hideWindow(exec.Command(mediaTool("ffmpeg"), "-y", "-loglevel", "error", "-i", path, "-frames:v", "1", tmp))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
@@ -195,9 +195,9 @@ func imageSize(path string) (int, int) {
 
 // probeSize 读取视频的显示宽高（把旋转 90/270 度的竖屏视频宽高交换）。
 func probeSize(ctx context.Context, video string) (int, int) {
-	out, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-select_streams", "v:0",
+	out, err := hideWindow(exec.CommandContext(ctx, mediaTool("ffprobe"), "-v", "error", "-select_streams", "v:0",
 		"-show_entries", "stream=width,height:stream_side_data=rotation:stream_tags=rotate",
-		"-of", "json", video).Output()
+		"-of", "json", video)).Output()
 	if err != nil {
 		return 0, 0
 	}
@@ -264,9 +264,9 @@ func probeVideoRatio(ctx context.Context, video string, at float64) float64 {
 
 // probeFPS 读取视频帧率（r_frame_rate，如 "30000/1001"）；失败返回 0。
 func probeFPS(ctx context.Context, video string) float64 {
-	out, err := exec.CommandContext(ctx, "ffprobe",
+	out, err := hideWindow(exec.CommandContext(ctx, mediaTool("ffprobe"),
 		"-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
-		"-of", "default=nw=1:nk=1", video).Output()
+		"-of", "default=nw=1:nk=1", video)).Output()
 	if err != nil {
 		return 0
 	}
@@ -292,9 +292,9 @@ func probeFPS(ctx context.Context, video string) float64 {
 // probeStartTime 读取容器起始时间（秒）。部分容器（如 TS）时间轴不从 0 开始，
 // 播放器把第一帧当作 0 秒，抽帧时需要补上这段偏移才能对上同一时刻的画面。
 func probeStartTime(ctx context.Context, video string) float64 {
-	out, err := exec.CommandContext(ctx, "ffprobe",
+	out, err := hideWindow(exec.CommandContext(ctx, mediaTool("ffprobe"),
 		"-v", "error", "-show_entries", "format=start_time",
-		"-of", "default=nw=1:nk=1", video).Output()
+		"-of", "default=nw=1:nk=1", video)).Output()
 	if err != nil {
 		return 0
 	}
@@ -317,7 +317,7 @@ func extractFrame(ctx context.Context, video string, at float64, out string) err
 		"-frames:v", "1", "-an", "-sn",
 		"-vf", "scale=720:-2", "-q:v", "3", out,
 	}
-	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
+	cmd := hideWindow(exec.CommandContext(ctx, mediaTool("ffmpeg"), args...))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
