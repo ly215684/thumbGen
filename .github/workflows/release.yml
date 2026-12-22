@@ -33,7 +33,8 @@ jobs:
             variant: with-ffmpeg
             bundle: true
           # macOS 的 .dmg 只能在 macOS 上打包
-          - os: macos-latest
+          # 用具体版本标签而不是 macos-latest：latest 指向的镜像在部分时段排队很久
+          - os: macos-14
             target: macos
             platform: darwin/universal
             variant: no-ffmpeg
