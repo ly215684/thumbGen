@@ -4,7 +4,7 @@ export default defineConfig({
   name: "缩略图生成器",
   slug: "thumbgen",
   identifier: "com.thumbgen.app",
-  version: "0.1.3",
+  version: "0.1.4",
   // `mygo dev` runs devCommand and loads devUrl; `mygo build` runs
   // buildCommand and embeds frontendDist into the app.
   devUrl: "http://localhost:5173",
