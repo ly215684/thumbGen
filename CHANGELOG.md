@@ -1,5 +1,13 @@
 # 更新日志
 
+## v0.1.3 · 2026-12-22
+
+### 新功能
+- 支持随包内置 ffmpeg，避免依赖系统 PATH（f4f516c）
+
+### 杂项
+- fix release script tag and push logic（0f1dd97）
+
 ## v0.1.2 · 2026-12-22
 
 ### 杂项
