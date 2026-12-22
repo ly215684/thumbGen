@@ -14,26 +14,50 @@ fetch() {
   curl -fsSL --retry 3 --retry-delay 2 "$1" -o "$2"
 }
 
+# 解压归档：Git Bash 里的 tar 是 GNU tar，读不了 zip，Windows 上改用系统 bsdtar 或 PowerShell
+extract() {
+  local archive="$1" dest="$2"
+  mkdir -p "$dest"
+  case "$archive" in
+    *.zip)
+      if command -v unzip >/dev/null 2>&1; then
+        unzip -q "$archive" -d "$dest"
+      elif [ -x /c/Windows/System32/tar.exe ]; then
+        # 系统自带的 tar 是 bsdtar（libarchive），支持 zip
+        /c/Windows/System32/tar.exe -xf "$archive" -C "$dest"
+      else
+        powershell -NoProfile -Command \
+          "Expand-Archive -LiteralPath '$(cygpath -w "$archive")' -DestinationPath '$(cygpath -w "$dest")' -Force"
+      fi
+      ;;
+    *)
+      tar -xf "$archive" -C "$dest"
+      ;;
+  esac
+}
+
 case "$target" in
   windows)
-    # BtbN 的 Windows 构建是自包含的单个 exe，不需要额外的 dll
-    fetch "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" "$work/ffmpeg.zip"
-    mkdir -p "$work/unzip"
-    tar -xf "$work/ffmpeg.zip" -C "$work/unzip"
-    src="$(find "$work/unzip" -type d -name bin | head -n1)"
+    # BtbN 的 Windows 构建是自包含的单个 exe，不需要额外的 dll；
+    # 选 lgpl 版：体积更小，且不会因为随包分发 GPL 构建而牵连 App 的授权
+    fetch "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip" "$work/ffmpeg.zip"
+    extract "$work/ffmpeg.zip" "$work/unzip"
+    src="$(find "$work/unzip" -type d -name bin -print -quit)"
     out="$root/resources/windows-amd64"
     mkdir -p "$out"
     cp "$src/ffmpeg.exe" "$src/ffprobe.exe" "$out/"
     ;;
   linux)
-    # johnvansickle 的静态构建；linux 一次构两个架构，两个都要放
-    for arch in amd64 arm64; do
-      fetch "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-$arch-static.tar.xz" "$work/$arch.tar.xz"
-      mkdir -p "$work/$arch"
-      tar -xf "$work/$arch.tar.xz" -C "$work/$arch" --strip-components=1
+    # BtbN 的静态构建（和 Windows 同源，GitHub 下载更稳）；linux 一次构两个架构，两个都要放
+    for pair in amd64:linux64 arm64:linuxarm64; do
+      arch="${pair%%:*}"
+      name="${pair##*:}"
+      fetch "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-${name}-lgpl.tar.xz" "$work/$arch.tar.xz"
+      extract "$work/$arch.tar.xz" "$work/$arch"
+      src="$(dirname "$(find "$work/$arch" -type f -name ffmpeg -print -quit)")"
       out="$root/resources/linux-$arch"
       mkdir -p "$out"
-      cp "$work/$arch/ffmpeg" "$work/$arch/ffprobe" "$out/"
+      cp "$src/ffmpeg" "$src/ffprobe" "$out/"
       chmod +x "$out/ffmpeg" "$out/ffprobe"
     done
     ;;
@@ -44,4 +68,5 @@ case "$target" in
 esac
 
 echo "✓ 随包 ffmpeg 已准备好："
-find "$root/resources" -maxdepth 2 -name 'ffmpeg' -o -maxdepth 2 -name 'ffmpeg.exe' -o -maxdepth 2 -name 'ffprobe' -o -maxdepth 2 -name 'ffprobe.exe' | sort
+find "$root/resources" -maxdepth 2 -type f \
+  \( -name ffmpeg -o -name 'ffmpeg.exe' -o -name ffprobe -o -name 'ffprobe.exe' \) | sort
