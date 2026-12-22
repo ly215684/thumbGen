@@ -33,8 +33,8 @@ jobs:
             variant: with-ffmpeg
             bundle: true
           # macOS 的 .dmg 只能在 macOS 上打包
-          # 用具体版本标签而不是 macos-latest：latest 指向的镜像在部分时段排队很久
-          - os: macos-14
+          # 用 Intel 镜像：该账号下 macos-14（arm64）返回 "configuration is not supported"
+          - os: macos-13
             target: macos
             platform: darwin/universal
             variant: no-ffmpeg
