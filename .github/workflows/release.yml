@@ -3,7 +3,6 @@ name: Release
 # 打 v* 标签时构建两套产物并上传到 GitHub Release：
 #   with-ffmpeg：把静态 ffmpeg/ffprobe 打进安装包，开箱即用
 #   no-ffmpeg：不附带 ffmpeg，运行时要求系统 PATH 里已有
-# macos 只有 Intel 的静态 ffmpeg 比较可信，因此不产出 with-ffmpeg 版本。
 on:
   push:
     tags:
@@ -32,13 +31,6 @@ jobs:
             platform: linux/amd64,linux/arm64
             variant: with-ffmpeg
             bundle: true
-          # macOS 的 .dmg 只能在 macOS 上打包
-          # 用 Intel 镜像：该账号下 macos-14（arm64）返回 "configuration is not supported"
-          - os: macos-13
-            target: macos
-            platform: darwin/universal
-            variant: no-ffmpeg
-            bundle: false
           # Windows 的 NSIS 安装包由 mygo 在 Windows 上自动下载 NSIS 生成
           - os: windows-latest
             target: windows
@@ -109,7 +101,7 @@ jobs:
         shell: bash
         run: |
           cd artifacts
-          for f in $(find . -type f \( -name '*-setup-*.exe' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \)); do
+          for f in $(find . -type f \( -name '*-setup-*.exe' -o -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' \)); do
             case "$f" in
               *-with-ffmpeg/*) variant=with-ffmpeg ;;
               *-no-ffmpeg/*) variant=no-ffmpeg ;;
@@ -124,22 +116,6 @@ jobs:
             mv "$f" "$dir/${stem}-${variant}${ext}"
           done
           find . -type f | sort
-
-      - name: 附加 macOS .app 压缩包
-        shell: bash
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          cd artifacts
-          while IFS= read -r app; do
-            arch="$(basename "$(dirname "$app")")"
-            case "$app" in
-              *with-ffmpeg*) variant=with-ffmpeg ;;
-              *) variant=no-ffmpeg ;;
-            esac
-            out="$PWD/thumbgen-${version}-${arch}-${variant}-app.zip"
-            (cd "$(dirname "$app")" && zip -qry "$out" "$(basename "$app")")
-          done < <(find . -type d -name '*.app')
-          find . -maxdepth 1 -name '*.zip' | sort
 
       - name: 取 CHANGELOG 中当前版本的说明
         run: |
@@ -162,6 +138,3 @@ jobs:
             artifacts/**/*.tar.gz
             artifacts/**/*.deb
             artifacts/**/*.rpm
-            artifacts/**/*.dmg
-            artifacts/*.zip
-            artifacts/**/*.zip
