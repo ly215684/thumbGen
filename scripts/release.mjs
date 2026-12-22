@@ -136,18 +136,27 @@ console.log(`→ 已更新 CHANGELOG.md（${lastTag || "首个版本"} 之后的
 // ---------- 4. 提交并打 tag ----------
 run("git", ["add", "-A"], { stdio: "inherit" });
 run("git", ["commit", "-m", `chore(release): v${next}`], { stdio: "inherit" });
-run("git", ["tag", `v${next}`], { stdio: "inherit" });
+// 必须打附注标签：git push --follow-tags 只会推送附注标签，轻量标签不会被带上
+run("git", ["tag", "-a", `v${next}`, "-m", `v${next}`], { stdio: "inherit" });
 console.log(`✓ 已提交并打 tag v${next}`);
 
 // ---------- 5. 推送（构建与发布由 GitHub Actions 完成）----------
 if (!tryRun("git", ["remote"])) {
   console.log("\n没有配置 git remote，跳过推送。添加后执行：git push --follow-tags");
 } else {
+  const remote = tryRun("git", ["remote"]).split("\n")[0].trim();
   try {
-    run("git", ["push", "--follow-tags"], { stdio: "inherit" });
-    console.log("✓ 已推送到远程");
+    run("git", ["push", remote, "HEAD"], { stdio: "inherit" });
+    console.log(`✓ 已推送代码到 ${remote}`);
   } catch {
-    console.warn("⚠ 推送失败，请稍后手动执行：git push --follow-tags");
+    console.warn(`⚠ 代码推送失败，请稍后手动执行：git push ${remote} HEAD`);
+  }
+  try {
+    // 显式推送 tag，确保 GitHub Actions 的 push: tags 触发条件生效
+    run("git", ["push", remote, `refs/tags/v${next}`], { stdio: "inherit" });
+    console.log(`✓ 已推送 tag v${next}`);
+  } catch {
+    console.warn(`⚠ tag 推送失败，请手动执行：git push ${remote} refs/tags/v${next}`);
   }
 }
 console.log(
