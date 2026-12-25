@@ -104,6 +104,8 @@ export const ThumbGen = {
   generate: bind<[GenerateRequest], Result | null>("ThumbGen.Generate", (req: GenerateRequest) => [req]),
   /** OpenFolder 选择一个图片文件夹，返回图片列表（非递归、按名称自然序、最多 500 张）。 */
   openFolder: bind<[], Source | null>("ThumbGen.OpenFolder", () => []),
+  /** OpenPath 把拖入窗口的文件夹或视频文件作为来源（路径来自窗口拖放）。 */
+  openPath: bind<[string], Source | null>("ThumbGen.OpenPath", (path: string) => [path]),
   /** OpenVideo 选择一个视频文件，返回时长（秒），不罗列帧。 */
   openVideo: bind<[], Source | null>("ThumbGen.OpenVideo", () => []),
   /** PickOutputDir 选择输出文件夹；取消返回空串（前端保持原值）。 */

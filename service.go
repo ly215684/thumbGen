@@ -155,7 +155,11 @@ func (s *ThumbGen) OpenFolder(ctx context.Context) (*Source, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	dir := paths[0]
+	return s.openFolderDir(paths[0])
+}
+
+// openFolderDir 把指定文件夹作为来源：扫描图片并生成条目（对话框与拖放共用）。
+func (s *ThumbGen) openFolderDir(dir string) (*Source, error) {
 	files, err := scanImages(dir)
 	if err != nil {
 		return nil, err
@@ -223,7 +227,14 @@ func (s *ThumbGen) OpenVideo(ctx context.Context) (*Source, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	video := paths[0]
+	return s.openVideoFile(ctx, paths[0])
+}
+
+// openVideoFile 把指定视频文件作为来源：探测时长、尺寸与画面比例（对话框与拖放共用）。
+func (s *ThumbGen) openVideoFile(ctx context.Context, video string) (*Source, error) {
+	if err := checkMediaTools(); err != nil {
+		return nil, err
+	}
 	if !isVideo(video) {
 		return nil, fmt.Errorf("不支持的视频格式：%s", filepath.Ext(video))
 	}
@@ -250,6 +261,24 @@ func (s *ThumbGen) OpenVideo(ctx context.Context) (*Source, error) {
 		Ratio:    ratio,
 		Items:    []Item{},
 	}, nil
+}
+
+// OpenPath 把拖入窗口的文件夹或视频文件作为来源（路径来自窗口拖放）。
+func (s *ThumbGen) OpenPath(ctx context.Context, path string) (*Source, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("找不到拖入的路径：%s", filepath.Base(path))
+	}
+	if st.IsDir() {
+		return s.openFolderDir(path)
+	}
+	if !isVideo(path) {
+		if imageExts[strings.ToLower(filepath.Ext(path))] {
+			return nil, fmt.Errorf("请拖入图片文件夹，而不是单张图片：%s", filepath.Base(path))
+		}
+		return nil, fmt.Errorf("只支持视频文件或图片文件夹：%s", filepath.Base(path))
+	}
+	return s.openVideoFile(ctx, path)
 }
 
 // newSession 记录新会话，并清掉旧会话的缓存（只保留当前来源）。

@@ -16,6 +16,7 @@ export const api = {
   openFolder: () => ThumbGen.openFolder(),
   openVideo: () => ThumbGen.openVideo(),
   pickOutputDir: () => ThumbGen.pickOutputDir(),
+  openPath: (path: string) => ThumbGen.openPath(path),
   generate: (req: GenerateRequest) => ThumbGen.generate(req),
   revealResult: (id: string) => ThumbGen.revealResult(id),
   frameBase: (id: string) => ThumbGen.frameBase(id),

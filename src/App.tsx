@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { onFileDrop } from "mygo-runtime";
 import { events, type Mode, type Rect, type Source } from "./mygo";
 import { api, errorMessage, type Result } from "./lib/api";
 import GridPicker from "./components/GridPicker";
@@ -109,6 +110,8 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [frameBase, setFrameBase] = useState("");
   const [playhead, setPlayhead] = useState(0);
+  // 有文件（视频或文件夹）被拖到窗口上方时显示提示层
+  const [dropping, setDropping] = useState(false);
 
   const toastTimer = useRef<number | undefined>(undefined);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -221,11 +224,73 @@ export default function App() {
     showToast("已去除当前来源");
   }, [rows, cols, showToast]);
 
+  // 拖放选择来源：窗口收到拖入的文件夹或视频文件（路径由运行时提供）
+  const openDropped = useCallback(async (path: string) => {
+    try {
+      const src = await api.openPath(path);
+      if (!src) return;
+      setSource(src);
+      setMode("manual");
+      resetForSource(src);
+      if (src.kind === "video") {
+        setFrameBase(await api.frameBase(src.id));
+        showToast(`已选择视频：${src.name}（${fmtTime(src.duration)}）· 拖动播放头选帧`);
+      } else {
+        setFrameBase("");
+        showToast(`已选择文件夹：${src.name}（${src.count} 张图片）`);
+      }
+    } catch (err) {
+      const msg = errorMessage(err);
+      setError(msg);
+      showToast(msg);
+    }
+  }, [resetForSource, showToast]);
+
   // 应用菜单（文件 → 打开图片文件夹 / 打开视频）与界面按钮走同一套逻辑
   useEffect(() => events.menuAction.on((action) => {
     if (action === "open-folder") void openFolder();
     else if (action === "open-video") void openVideo();
   }), [openFolder, openVideo]);
+
+  useEffect(() => onFileDrop(({ paths }) => {
+    const first = paths[0];
+    if (first) void openDropped(first);
+  }), [openDropped]);
+
+  // 拖动文件经过窗口时给出提示；离开或松手后收起
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      setDropping(true);
+    };
+    const over = (e: DragEvent) => {
+      if (hasFiles(e)) setDropping(true);
+    };
+    // dragleave 时 dataTransfer.types 可能为空，这里只按进出次数收放
+    const leave = () => {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDropping(false);
+    };
+    const reset = () => {
+      depth = 0;
+      setDropping(false);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", reset);
+    window.addEventListener("dragend", reset);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", reset);
+      window.removeEventListener("dragend", reset);
+    };
+  }, []);
 
   // 点击其他位置或按 Esc 关闭弹出菜单
   useEffect(() => {
@@ -488,7 +553,7 @@ export default function App() {
       ? mode === "manual" ? "视频选帧布局" : "视频抽帧预览"
       : mode === "manual" ? "布局与图片" : "文件夹预览";
   const mainSub = !source
-    ? "选择一个图片文件夹或视频文件作为来源"
+    ? "选择一个图片文件夹或视频文件作为来源，也可以直接把文件夹或视频拖进窗口"
     : video
       ? mode === "manual"
         ? `${source.name} · 拖动播放头选帧，共 ${cells} 格`
@@ -696,7 +761,7 @@ export default function App() {
                 </svg>
               </div>
               <h3>开始制作缩略图</h3>
-              <p>支持图片文件夹（随机取图 / 手动布局）与单个视频文件（随机抽帧 / 拖动时间轴选帧），自由拖选宫格、拖拽排序并调整格子比例。</p>
+              <p>支持图片文件夹（随机取图 / 手动布局）与单个视频文件（随机抽帧 / 拖动时间轴选帧），自由拖选宫格、拖拽排序并调整格子比例。也可以把文件夹或视频直接拖进窗口。</p>
               <div className="cta">
                 <button className="btn" data-popover-trigger onClick={() => toggleMenu("source", "empty")}>
                   <FolderIcon />
@@ -849,6 +914,16 @@ export default function App() {
           )}
         </div>
       </main>
+
+      <div className={dropping ? "drop-overlay show" : "drop-overlay"} aria-hidden={!dropping}>
+        <div className="do-card">
+          <span className="do-icon">
+            <FolderIcon />
+          </span>
+          <b>松开以选择来源</b>
+          <span>支持图片文件夹与视频文件</span>
+        </div>
+      </div>
 
       <div className={toast ? "toast show" : "toast"}>{toast}</div>
     </div>
