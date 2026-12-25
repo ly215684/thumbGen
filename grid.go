@@ -35,6 +35,7 @@ func buildLayout(ps []placement, w, h int) (image.Image, error) {
 	var firstErr error
 	loaded := 0
 	for _, p := range ps {
+		// 铺满格子：等比放大到盖住整格，超出部分居中裁掉，与界面预览一致
 		box := pixelRect(p.Rect, w, h)
 		if box.Dx() <= 0 || box.Dy() <= 0 || p.Path == "" {
 			continue
@@ -46,28 +47,8 @@ func buildLayout(ps []placement, w, h int) (image.Image, error) {
 			}
 			continue
 		}
-		// 等比缩放后居中放进格子：画面完整显示、不裁切，多余部分留黑
-		bw, bh := box.Dx(), box.Dy()
-		iw, ih := img.Bounds().Dx(), img.Bounds().Dy()
-		scale := math.Min(float64(bw)/float64(iw), float64(bh)/float64(ih))
-		fw := int(math.Round(float64(iw) * scale))
-		fh := int(math.Round(float64(ih) * scale))
-		if fw < 1 {
-			fw = 1
-		}
-		if fh < 1 {
-			fh = 1
-		}
-		if fw > bw {
-			fw = bw
-		}
-		if fh > bh {
-			fh = bh
-		}
-		fit := imaging.Resize(img, fw, fh, imaging.Lanczos)
-		dst := image.Rect(box.Min.X+(bw-fw)/2, box.Min.Y+(bh-fh)/2,
-			box.Min.X+(bw-fw)/2+fw, box.Min.Y+(bh-fh)/2+fh)
-		draw.Draw(canvas, dst, fit, image.Point{}, draw.Over)
+		fill := imaging.Fill(img, box.Dx(), box.Dy(), imaging.Center, imaging.Lanczos)
+		draw.Draw(canvas, box, fill, image.Point{}, draw.Over)
 		loaded++
 	}
 	if loaded == 0 {

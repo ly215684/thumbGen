@@ -83,8 +83,8 @@ func TestBuildLayoutCustomRects(t *testing.T) {
 		{half / 2, half / 2, red},
 		{half + half/2, half / 2, green},
 		{half / 2, half + half/2, blue},
-		// 方格图片放进整行宽格：等比居中显示，右侧留黑（不裁切画面）
-		{CanvasSize - 1, CanvasSize - 1, color.RGBA{0, 0, 0, 255}},
+		// 方格图片铺进整行宽格：按覆盖放大后居中裁切，右侧不留黑边
+		{CanvasSize - 1, CanvasSize - 1, blue},
 		// 相邻格共用边界：x=539 仍是红，x=540 已是绿。
 		{half - 1, half / 2, red},
 		{half, half / 2, green},
@@ -99,10 +99,10 @@ func TestBuildLayoutCustomRects(t *testing.T) {
 	}
 }
 
-func TestBuildLayoutKeepsFullImage(t *testing.T) {
+func TestBuildLayoutFillsCell(t *testing.T) {
 	dir := t.TempDir()
 	blue := color.RGBA{0, 0, 255, 255}
-	// 宽图放进满幅方格：等比缩放后完整显示，上下留黑而不是裁掉两侧
+	// 宽图铺进满幅方格：按覆盖放大后居中裁掉左右两侧，整格无黑边
 	img := image.NewRGBA(image.Rect(0, 0, 200, 100))
 	draw.Draw(img, img.Bounds(), &image.Uniform{C: blue}, image.Point{}, draw.Src)
 	p := filepath.Join(dir, "wide.png")
@@ -113,14 +113,10 @@ func TestBuildLayoutKeepsFullImage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildLayout 失败：%v", err)
 	}
-	if got := pixel(out, 1, CanvasSize/2); got != blue {
-		t.Errorf("左边缘像素 = %v，宽图应撑满宽度", got)
-	}
-	if got := pixel(out, CanvasSize/2, CanvasSize/2); got != blue {
-		t.Errorf("中心像素 = %v，想要 %v", got, blue)
-	}
-	if got := pixel(out, CanvasSize/2, 5); got != (color.RGBA{0, 0, 0, 255}) {
-		t.Errorf("顶部像素 = %v，宽图应在上方留黑边", got)
+	for _, pt := range []image.Point{{1, CanvasSize / 2}, {CanvasSize / 2, CanvasSize / 2}, {CanvasSize / 2, 5}, {CanvasSize - 1, CanvasSize - 1}} {
+		if got := pixel(out, pt.X, pt.Y); got != blue {
+			t.Errorf("(%d,%d) 像素 = %v，宽图应铺满整格", pt.X, pt.Y, got)
+		}
 	}
 }
 

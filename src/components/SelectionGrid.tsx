@@ -12,9 +12,7 @@ interface Props {
   slots: Slot[];
   /** 视频来源时在格内显示时间码 */
   video: boolean;
-  /** 统一单元格内容宽高比（宽 / 高），调整格子时按它等比缩放 */
-  cellRatio: number;
-  /** 画布宽高比：由宫格与单元格比例推导 */
+  /** 画布宽高比：由宫格与首格图片比例推导 */
   canvasAspect: number;
   emptyHint: string;
   onRectsChange: (next: Rect[]) => void;
@@ -39,6 +37,10 @@ const EPS = 0.004;
 const MIN_OVERLAP = 0.03;
 
 const pct = (v: number) => `${v * 100}%`;
+
+/** 夹取拖动结果，并保证起始位置始终可用：点下不动时不产生任何跳变。 */
+const clampDrag = (v: number, lo: number, hi: number, origin: number) =>
+  Math.max(Math.min(lo, origin), Math.min(Math.max(hi, origin), v));
 
 const clock = (t: number) => {
   const m = Math.floor(t / 60);
@@ -98,7 +100,6 @@ export default function SelectionGrid({
   rects,
   slots,
   video,
-  cellRatio,
   canvasAspect,
   emptyHint,
   onRectsChange,
@@ -107,8 +108,6 @@ export default function SelectionGrid({
   onReset,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
-  // 归一化坐标下单元格的宽高比：格子像素比例 = (w/h) × 画布比例
-  const q = canvasAspect > 0 && cellRatio > 0 ? cellRatio / canvasAspect : 1;
   const dividers = useMemo(() => buildDividers(rects), [rects]);
   const previewSlots = useMemo(() => fillSlots(slots), [slots]);
   const hasContent = slots.some((s) => s !== null);
@@ -118,40 +117,33 @@ export default function SelectionGrid({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const bounds = canvas.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
     const rect0 = rects.map((r) => ({ ...r }));
     const startX = e.clientX;
     const startY = e.clientY;
+    // 位移换算成归一化坐标：位移为 0 时结果必须等于原值，否则点一下就会跳变
+    const scale = d.axis === "v" ? 1 / bounds.width : 1 / bounds.height;
 
     const move = (ev: PointerEvent) => {
       const A = { ...rect0[d.a]! };
       const B = { ...rect0[d.b]! };
       const next = rect0.map((r) => ({ ...r }));
       if (d.axis === "v") {
-        const delta = (ev.clientX - startX) / bounds.width;
-        const rightA = rect0[d.a]!.x + rect0[d.a]!.w;
-        const rightB = rect0[d.b]!.x + rect0[d.b]!.w;
-        // 保持 w/h = q（图片比例不变）：高度随宽度等比变化，且不越过画布下边
-        const lo = Math.max(A.x + MIN_SIZE, rightB - q * (1 - B.y));
-        const hi = Math.min(rightA - MIN_SIZE, A.x + q * (1 - A.y));
-        const x = Math.max(lo, Math.min(hi, d.pos + delta));
+        // 只改宽度：向右拖左格变宽、右格变窄，向左相反；高度保持不变，布局不留空隙
+        const rightB = B.x + B.w;
+        const delta = (ev.clientX - startX) * scale;
+        const x = clampDrag(d.pos + delta, A.x + MIN_SIZE, rightB - MIN_SIZE, d.pos);
         A.w = x - A.x;
         B.x = x;
         B.w = rightB - x;
-        A.h = A.w / q;
-        B.h = B.w / q;
       } else {
-        const delta = (ev.clientY - startY) / bounds.height;
-        const bottomA = rect0[d.a]!.y + rect0[d.a]!.h;
-        const bottomB = rect0[d.b]!.y + rect0[d.b]!.h;
-        // 保持 w/h = q：宽度随高度等比变化，且不越过画布右边
-        const lo = Math.max(A.y + MIN_SIZE, bottomB - (1 - B.x) / q);
-        const hi = Math.min(bottomA - MIN_SIZE, A.y + (1 - A.x) / q);
-        const y = Math.max(lo, Math.min(hi, d.pos + delta));
+        // 只改高度：向下拖上格变高、下格变矮，向上相反；宽度保持不变
+        const bottomB = B.y + B.h;
+        const delta = (ev.clientY - startY) * scale;
+        const y = clampDrag(d.pos + delta, A.y + MIN_SIZE, bottomB - MIN_SIZE, d.pos);
         A.h = y - A.y;
         B.y = y;
         B.h = bottomB - y;
-        A.w = A.h * q;
-        B.w = B.h * q;
       }
       next[d.a] = A;
       next[d.b] = B;
@@ -160,9 +152,11 @@ export default function SelectionGrid({
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
   return (
@@ -279,7 +273,7 @@ export default function SelectionGrid({
           重置为等分
         </button>
         <p className="tip">
-          每条<b>分隔线只属于相邻的两个格子</b>，拖动时这两格按图片比例等比缩放（宽高同时变化），其他格子不受影响。
+          每条<b>分隔线只属于相邻的两个格子</b>：左右分隔线只调这两格的宽度（向左拖变窄、向右拖变宽），上下分隔线只调高度，其他格子不受影响。格子形状取自首格图片的高宽比，图片铺满格子，比例不同的图片居中裁切。
           {video ? "拖入或抓取帧后，空格会用已抓取的帧循环填充。" : "把图库图片拖进格子，格间拖动可交换顺序，空格会用已放入的图片循环填充。"}
         </p>
       </div>

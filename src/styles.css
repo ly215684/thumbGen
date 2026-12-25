@@ -235,7 +235,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.03);
 }
 .cell { position: absolute; overflow: hidden; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.35); }
-.cell .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.cell .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 .cell .nm {
   position: absolute; left: 4px; bottom: 3px; right: 4px;
   font-size: 8.5px; color: rgba(255,255,255,.92);
@@ -262,7 +262,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   font-size: 11.5px; color: #6f7280; text-align: center; padding: 20px;
 }
-.divider { position: absolute; z-index: 5; }
+.divider { position: absolute; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none; }
 .divider.v { width: 11px; transform: translateX(-50%); cursor: col-resize; }
 .divider.h { height: 11px; transform: translateY(-50%); cursor: row-resize; }
 .divider::after {
@@ -283,7 +283,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   border: 1px solid var(--line-strong);
 }
 .lp-frame > .lp-cell { position: absolute; }
-.lp-frame .lp-cell img { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.lp-frame .lp-cell img { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 .lp-frame .lp-hint {
   position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 11.5px; color: #565967; text-align: center; padding: 16px;

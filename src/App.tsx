@@ -124,10 +124,15 @@ export default function App() {
 
   const cells = rows * cols;
   const video = source?.kind === "video";
-  // 统一单元格比例。优先用页面实际解码出来的画面比例（旋转、元数据不准时也正确），
-  // 其次才用后端探测值。
+  // 统一单元格比例：首格决定格子宽高，其余格比例不同也按首格排布（画面充满、超出裁切）。
+  // 视频帧优先用页面实际解码出来的画面比例（旋转、元数据不准时也正确），其次才用后端探测值。
   const cellRatio = useMemo(() => {
     if (!source) return 1;
+    const head = slots[0];
+    if (head?.kind === "item") {
+      const it = source.items.find((x) => x.id === head.id);
+      if (it && it.width > 0 && it.height > 0) return it.width / it.height;
+    }
     if (measuredRatio > 0) return measuredRatio;
     if (source.kind === "video") {
       if (source.ratio > 0) return source.ratio;
@@ -136,7 +141,7 @@ export default function App() {
     if (source.ratio > 0) return source.ratio;
     const first = source.items.find((it) => it.width > 0 && it.height > 0);
     return first ? first.width / first.height : 1;
-  }, [source, measuredRatio]);
+  }, [source, measuredRatio, slots]);
   // 画布比例由宫格与单元格比例推导，不再固定正方形
   const canvasAspect = (cols * cellRatio) / rows;
   const ratioLabel = cellRatio >= 1 ? `${cellRatio.toFixed(2)} : 1` : `1 : ${(1 / cellRatio).toFixed(2)}`;
@@ -825,7 +830,6 @@ export default function App() {
                     rects={rects}
                     slots={slots}
                     video={!!video}
-                    cellRatio={cellRatio}
                     canvasAspect={canvasAspect}
                     emptyHint={video ? "拖动播放头后点「抓取当前帧」" : "从下方图库拖动图片到这里"}
                     onRectsChange={setRects}
