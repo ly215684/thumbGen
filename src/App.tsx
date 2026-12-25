@@ -381,6 +381,28 @@ export default function App() {
     showToast(`已随机填充 ${cells} 格`);
   };
 
+  // 图片：只填空格，优先取尚未放入布局的图片，避免与已有格子重复
+  const fillItemsRandom = () => {
+    if (!source || video) return;
+    const miss = slots.filter((s) => !s).length;
+    if (miss === 0) {
+      showToast("所有格子已填满，可先清空布局");
+      return;
+    }
+    const used = new Set(slots.flatMap((s) => (s?.kind === "item" ? [s.id] : [])));
+    const fresh = source.items.filter((it) => !used.has(it.id));
+    const pool = fresh.length > 0 ? fresh : [...source.items];
+    pool.sort(() => Math.random() - 0.5);
+    let k = 0;
+    setSlots(slots.map((slot) => {
+      if (slot) return slot;
+      const it = pool[k++ % pool.length]!;
+      return { kind: "item" as const, id: it.id, name: it.name, url: it.url };
+    }));
+    setResult(null);
+    showToast(`已随机填入 ${miss} 格`);
+  };
+
   const placeFirstEmpty = (id: string) => {
     const item = itemsById.get(id);
     if (!item) return;
@@ -644,6 +666,11 @@ export default function App() {
               <button className="chip-btn" onClick={randomFill}>
                 随机填充
               </button>
+              {!video && (
+                <button className="chip-btn" onClick={fillItemsRandom}>
+                  随机填满剩余格
+                </button>
+              )}
               <button className="chip-btn" onClick={clearLayout}>
                 清空布局
               </button>
